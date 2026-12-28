@@ -86,7 +86,7 @@ export function RegisterPage() {
     setSubmitting(true);
     try {
       await register(email, password, fullName, organizationName || undefined);
-      navigate('/app/onboarding');
+      navigate(`/verify-email?email=${encodeURIComponent(email)}`);
     } catch (err: any) {
       setError(err.message || 'Registration failed');
     } finally {
@@ -133,6 +133,96 @@ export function RegisterPage() {
 
           <div style={{ marginTop: '1rem', fontSize: '0.875rem', textAlign: 'center' }}>
             Already have an account? <Link to="/login">Sign in</Link>
+          </div>
+        </div>
+      </div>
+    </PublicLayout>
+  );
+}
+
+export function VerifyEmailOtpPage() {
+  const { user, refreshSession } = useAuth();
+  const params = new URLSearchParams(window.location.search);
+  const [email, setEmail] = useState(params.get('email') || user?.email || '');
+  const [otp, setOtp] = useState('');
+  const [statusMsg, setStatusMsg] = useState('');
+  const [error, setError] = useState('');
+  const [sending, setSending] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const navigate = useNavigate();
+
+  const handleSendOtp = async () => {
+    setError('');
+    setStatusMsg('');
+    setSending(true);
+    try {
+      const res = await api.sendOtp(email);
+      setStatusMsg(res.message + (res.devOtp ? ` (Dev OTP: ${res.devOtp})` : ''));
+    } catch (err: any) {
+      setError(err.message || 'Failed to send OTP');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setStatusMsg('');
+    setVerifying(true);
+    try {
+      await api.verifyOtp(email, otp);
+      await refreshSession();
+      navigate('/app/onboarding');
+    } catch (err: any) {
+      setError(err.message || 'Invalid OTP code');
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  return (
+    <PublicLayout>
+      <div className="hf-container" style={{ padding: '3rem 1rem', display: 'flex', justifyContent: 'center' }}>
+        <div className="hf-card" style={{ width: '100%', maxWidth: 440 }}>
+          <h1 style={{ margin: '0 0 0.35rem', fontSize: '1.35rem' }}>Verify Your Email (OTP)</h1>
+          <p style={{ margin: '0 0 1.25rem', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+            Enter the 6-digit verification code sent to your email address.
+          </p>
+
+          {statusMsg && <div className="hf-badge hf-badge-success" style={{ display: 'block', padding: '0.65rem', borderRadius: 8, marginBottom: '1rem' }}>{statusMsg}</div>}
+          {error && <div className="hf-badge hf-badge-danger" style={{ display: 'block', padding: '0.65rem', borderRadius: 8, marginBottom: '1rem' }}>{error}</div>}
+
+          <form onSubmit={handleVerifyOtp} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div>
+              <label className="hf-label" htmlFor="otp-email">Registered Email</label>
+              <input id="otp-email" type="email" required className="hf-input" value={email} onChange={(e) => setEmail(e.target.value)} />
+            </div>
+            <div>
+              <label className="hf-label" htmlFor="otp-code">6-Digit OTP Code</label>
+              <input
+                id="otp-code"
+                required
+                maxLength={6}
+                pattern="\d{6}"
+                placeholder="123456"
+                className="hf-input hf-mono"
+                value={otp}
+                onChange={(e) => setOtp(e.target.value)}
+              />
+            </div>
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <button type="submit" disabled={verifying} className="hf-btn hf-btn-primary" style={{ flex: 1 }}>
+                {verifying ? 'Verifying...' : 'Verify OTP'}
+              </button>
+              <button type="button" disabled={sending || !email} onClick={handleSendOtp} className="hf-btn">
+                {sending ? 'Sending...' : 'Send / Resend OTP'}
+              </button>
+            </div>
+          </form>
+
+          <div style={{ marginTop: '1rem', fontSize: '0.84rem', textAlign: 'center' }}>
+            <Link to="/app/dashboard">Continue to Dashboard →</Link>
           </div>
         </div>
       </div>

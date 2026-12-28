@@ -262,4 +262,36 @@ describe('Phase 9: Security, Multi-Tenant Isolation, RBAC, AI Safety & Receipt I
     });
     expect(verifyEndpoint.data.valid).toBe(false);
   });
+
+  it('sends and verifies 6-digit email OTP only for existing registered accounts', async () => {
+    const missingRes = await apiReq('/api/v1/auth/send-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'does-not-exist@example.com' }),
+    });
+    expect(missingRes.status).toBe(404);
+
+    const sendRes = await apiReq('/api/v1/auth/send-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'alice@org-a.test' }),
+    });
+    expect(sendRes.status).toBe(200);
+    expect(sendRes.data.devOtp).toMatch(/^\d{6}$/);
+
+    const badVerify = await apiReq('/api/v1/auth/verify-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'alice@org-a.test', otp: '000000' }),
+    });
+    expect(badVerify.status).toBe(400);
+
+    const okVerify = await apiReq('/api/v1/auth/verify-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'alice@org-a.test', otp: sendRes.data.devOtp }),
+    });
+    expect(okVerify.status).toBe(200);
+    expect(okVerify.data.user.emailVerified).toBe(true);
+  });
 });

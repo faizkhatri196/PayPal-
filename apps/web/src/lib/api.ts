@@ -115,6 +115,14 @@ class ApiClient {
     return this.request('/api/v1/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, newPassword }) });
   }
 
+  sendOtp(email: string) {
+    return this.request('/api/v1/auth/send-otp', { method: 'POST', body: JSON.stringify({ email }) });
+  }
+
+  verifyOtp(email: string, otp: string) {
+    return this.request('/api/v1/auth/verify-otp', { method: 'POST', body: JSON.stringify({ email, otp }) });
+  }
+
   // Organizations & Team
   createOrg(name: string) {
     return this.request('/api/v1/orgs', { method: 'POST', body: JSON.stringify({ name }) });

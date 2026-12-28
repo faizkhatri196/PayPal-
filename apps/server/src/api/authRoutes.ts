@@ -6,6 +6,7 @@ import { signAccessToken } from '../auth/jwt.js';
 import { authenticate, requireOrgPermission } from '../auth/middleware.js';
 import { canAssignRole, OrgRole } from '../auth/rbac.js';
 import { hashPassword, verifyPassword } from '../auth/password.js';
+import { sendOtpEmail } from '../utils/mailer.js';
 
 export const authRouter = Router();
 
@@ -58,11 +59,16 @@ authRouter.post('/auth/register', async (req: Request, res: Response) => {
       });
     }
 
-    const { user, verifyToken } = await authStore.createUser({
+    const { user } = await authStore.createUser({
       email: parsed.data.email,
       password: parsed.data.password,
       fullName: parsed.data.fullName,
     });
+
+    const otpIssued = await authStore.issueEmailOtp(user.email);
+    const emailResult = otpIssued
+      ? await sendOtpEmail(user.email, user.fullName, otpIssued.otp)
+      : { sent: false, provider: 'unconfigured' as const };
 
     const orgName = parsed.data.organizationName?.trim() || `${parsed.data.fullName.split(' ')[0]}'s Workspace`;
     const { org } = await authStore.createOrganization({ name: orgName, ownerUserId: user.id });
@@ -71,8 +77,8 @@ authRouter.post('/auth/register', async (req: Request, res: Response) => {
       organizationId: org.id,
       userId: user.id,
       type: 'ONBOARDING',
-      title: 'Welcome to Holdfast Protocol',
-      message: 'Your workspace is ready in Sandbox mode. Complete onboarding to connect PayPal and create your first contract.',
+      title: 'Welcome to Holdfast',
+      message: 'Your Sandbox workspace is ready. Verify your email with the 6-digit OTP sent to your address.',
     });
 
     const accessToken = signAccessToken({ sub: user.id, email: user.email, orgId: org.id });
@@ -87,8 +93,9 @@ authRouter.post('/auth/register', async (req: Request, res: Response) => {
       organizations: [{ ...org, role: 'OWNER' }],
       activeOrganizationId: org.id,
       accessToken,
-      // Exposed only in non-production for automated tests & local onboarding verification
-      ...(CONFIG.IS_PRODUCTION ? {} : { devVerificationToken: verifyToken }),
+      otpSent: emailResult.sent,
+      otpProvider: emailResult.provider,
+      ...(CONFIG.IS_PRODUCTION ? {} : { devOtp: otpIssued?.otp }),
     });
   } catch (err: any) {
     return res.status(500).json({ error: { code: 'REGISTER_FAILED', message: err.message } });
@@ -180,6 +187,44 @@ authRouter.post('/auth/verify-email', async (req: Request, res: Response) => {
   const user = await authStore.verifyEmailToken(token.data);
   if (!user) {
     return res.status(400).json({ error: { code: 'INVALID_TOKEN', message: 'Invalid or expired verification token' } });
+  }
+  return res.json({ ok: true, user: sanitizeUser(user) });
+});
+
+authRouter.post('/auth/send-otp', async (req: Request, res: Response) => {
+  const parsed = z.object({ email: z.string().email() }).safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Valid email is required' } });
+  }
+  const issued = await authStore.issueEmailOtp(parsed.data.email);
+  if (!issued) {
+    return res.status(404).json({
+      error: { code: 'EMAIL_NOT_FOUND', message: 'No registered account found for this email address.' },
+    });
+  }
+  const emailResult = await sendOtpEmail(issued.user.email, issued.user.fullName, issued.otp);
+  return res.json({
+    ok: true,
+    sent: emailResult.sent,
+    provider: emailResult.provider,
+    message: emailResult.sent
+      ? `A 6-digit verification OTP has been sent to ${issued.user.email}.`
+      : `Email provider is not configured on the server (${emailResult.error || 'configure RESEND_API_KEY or SMTP_*'}).`,
+    ...(CONFIG.IS_PRODUCTION ? {} : { devOtp: issued.otp }),
+  });
+});
+
+authRouter.post('/auth/verify-otp', async (req: Request, res: Response) => {
+  const parsed = z.object({
+    email: z.string().email(),
+    otp: z.string().regex(/^\d{6}$/, 'OTP must be a 6-digit code'),
+  }).safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: parsed.error.issues[0]?.message || 'Valid email and 6-digit OTP required' } });
+  }
+  const user = await authStore.verifyEmailOtp(parsed.data.email, parsed.data.otp);
+  if (!user) {
+    return res.status(400).json({ error: { code: 'INVALID_OTP', message: 'Invalid or expired 6-digit verification code' } });
   }
   return res.json({ ok: true, user: sanitizeUser(user) });
 });

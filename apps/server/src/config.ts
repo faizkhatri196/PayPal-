@@ -41,6 +41,14 @@ export const CONFIG = {
     OPENAI_API_KEY: process.env.OPENAI_API_KEY || '',
     PROVIDER: process.env.AI_PROVIDER || 'gemini',
   },
+  EMAIL: {
+    RESEND_API_KEY: process.env.RESEND_API_KEY || '',
+    SMTP_HOST: process.env.SMTP_HOST || '',
+    SMTP_PORT: parseInt(process.env.SMTP_PORT || '587', 10),
+    SMTP_USER: process.env.SMTP_USER || '',
+    SMTP_PASS: process.env.SMTP_PASS || '',
+    FROM: process.env.EMAIL_FROM || 'Holdfast <onboarding@resend.dev>',
+  },
   SECURITY: {
     RECEIPT_SECRET: process.env.RECEIPT_SECRET || 'holdfast_receipt_hmac_secret_2026',
     RECEIPT_KEY_ID: process.env.RECEIPT_KEY_ID || 'v2-primary',

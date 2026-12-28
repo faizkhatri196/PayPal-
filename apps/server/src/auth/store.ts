@@ -201,6 +201,29 @@ export class AuthStore {
     return null;
   }
 
+  async issueEmailOtp(email: string): Promise<{ user: UserRecord; otp: string } | null> {
+    const user = await this.findUserByEmail(email);
+    if (!user) return null;
+    const otp = String(crypto.randomInt(100000, 999999));
+    const expiresAt = Date.now() + 10 * 60 * 1000;
+    const otpPayload = `${hashToken(`${user.email}:${otp}`)}:${expiresAt}`;
+    await this.updateUser(user.id, { emailVerifyToken: otpPayload });
+    return { user, otp };
+  }
+
+  async verifyEmailOtp(email: string, otp: string): Promise<UserRecord | null> {
+    const user = await this.findUserByEmail(email);
+    if (!user || !user.emailVerifyToken) return null;
+    const [storedHash, expiresStr] = user.emailVerifyToken.split(':');
+    const expiresAt = parseInt(expiresStr || '0', 10);
+    if (!storedHash || !expiresAt || Date.now() > expiresAt) {
+      return null;
+    }
+    const expectedHash = hashToken(`${user.email}:${otp.trim()}`);
+    if (storedHash !== expectedHash) return null;
+    return this.updateUser(user.id, { emailVerified: true, emailVerifyToken: null });
+  }
+
   async createPasswordReset(email: string): Promise<string | null> {
     const user = await this.findUserByEmail(email);
     if (!user) return null;
