@@ -8,6 +8,7 @@ import { CONFIG } from './config.js';
 import { apiRouter } from './api/routes.js';
 import { authRouter } from './api/authRoutes.js';
 import { v1Router } from './api/v1Routes.js';
+import { orchestrationRouter } from './api/orchestrationRoutes.js';
 import { logger } from './utils/logger.js';
 import { checkDatabaseHealth, ensureDatabaseSchema } from './db/prisma.js';
 import { cache } from './utils/redis.js';
@@ -104,9 +105,10 @@ app.get('/api/v1/health', async (req, res) => {
   });
 });
 
-// Mount v1 multi-tenant & auth routes
+// Mount v1 multi-tenant, auth & orchestration routes
 app.use('/api/v1', authRouter);
 app.use('/api/v1', v1Router);
+app.use('/api/v1', orchestrationRouter);
 
 // Mount legacy/sandbox routes for backwards compatibility
 app.use('/api', apiRouter);

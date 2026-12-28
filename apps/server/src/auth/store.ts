@@ -205,23 +205,38 @@ export class AuthStore {
     const user = await this.findUserByEmail(email);
     if (!user) return null;
     const otp = String(crypto.randomInt(100000, 999999));
-    const expiresAt = Date.now() + 10 * 60 * 1000;
-    const otpPayload = `${hashToken(`${user.email}:${otp}`)}:${expiresAt}`;
+    const expiresAt = Date.now() + 5 * 60 * 1000; // 5-minute OTP expiry
+    const otpPayload = `${hashToken(`${user.email}:${otp}`)}:${expiresAt}:0`;
     await this.updateUser(user.id, { emailVerifyToken: otpPayload });
     return { user, otp };
   }
 
-  async verifyEmailOtp(email: string, otp: string): Promise<UserRecord | null> {
+  async verifyEmailOtp(email: string, otp: string): Promise<{ user: UserRecord | null; reason?: string }> {
     const user = await this.findUserByEmail(email);
-    if (!user || !user.emailVerifyToken) return null;
-    const [storedHash, expiresStr] = user.emailVerifyToken.split(':');
+    if (!user || !user.emailVerifyToken) {
+      return { user: null, reason: 'No active OTP found. Request a new verification code.' };
+    }
+    const [storedHash, expiresStr, attemptsStr] = user.emailVerifyToken.split(':');
     const expiresAt = parseInt(expiresStr || '0', 10);
+    const attempts = parseInt(attemptsStr || '0', 10);
     if (!storedHash || !expiresAt || Date.now() > expiresAt) {
-      return null;
+      await this.updateUser(user.id, { emailVerifyToken: null });
+      return { user: null, reason: 'Verification code expired (5-minute limit). Request a new code.' };
+    }
+    if (attempts >= 5) {
+      await this.updateUser(user.id, { emailVerifyToken: null });
+      return { user: null, reason: 'Maximum verification attempts exceeded. Request a new code.' };
     }
     const expectedHash = hashToken(`${user.email}:${otp.trim()}`);
-    if (storedHash !== expectedHash) return null;
-    return this.updateUser(user.id, { emailVerified: true, emailVerifyToken: null });
+    if (storedHash !== expectedHash) {
+      const nextAttempts = attempts + 1;
+      await this.updateUser(user.id, {
+        emailVerifyToken: nextAttempts >= 5 ? null : `${storedHash}:${expiresAt}:${nextAttempts}`,
+      });
+      return { user: null, reason: `Invalid verification code (${5 - nextAttempts} attempts remaining).` };
+    }
+    const updated = await this.updateUser(user.id, { emailVerified: true, emailVerifyToken: null });
+    return { user: updated };
   }
 
   async createPasswordReset(email: string): Promise<string | null> {
