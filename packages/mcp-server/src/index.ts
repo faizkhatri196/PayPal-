@@ -5,7 +5,37 @@ import {
   ListToolsRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
 
-const HOLDFAST_API_URL = process.env.HOLDFAST_API_URL || 'http://localhost:4000/api';
+import { z } from 'zod';
+
+const HOLDFAST_API_URL = (process.env.HOLDFAST_API_URL || 'http://localhost:4000/api/v1').replace(/\/$/, '');
+const HOLDFAST_ORG_ID = process.env.HOLDFAST_ORG_ID || '';
+const HOLDFAST_API_KEY = process.env.HOLDFAST_API_KEY || '';
+
+function requireAuthConfig() {
+  if (!HOLDFAST_ORG_ID || !HOLDFAST_API_KEY) {
+    throw new Error('HOLDFAST_ORG_ID and HOLDFAST_API_KEY environment variables are required for authenticated MCP operations.');
+  }
+}
+
+async function callHoldfastApi(path: string, options: RequestInit = {}) {
+  requireAuthConfig();
+  const headers = new Headers(options.headers || {});
+  headers.set('x-api-key', HOLDFAST_API_KEY);
+  headers.set('x-organization-id', HOLDFAST_ORG_ID);
+  if (options.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+  const res = await fetch(`${HOLDFAST_API_URL}/orgs/${HOLDFAST_ORG_ID}${path}`, {
+    ...options,
+    headers,
+    signal: AbortSignal.timeout(10000),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data?.error?.message || `HTTP ${res.status}`);
+  }
+  return data;
+}
 
 const server = new Server(
   {
@@ -114,53 +144,55 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
   try {
     if (name === 'holdfast_create_contract') {
-      const res = await fetch(`${HOLDFAST_API_URL}/contracts`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(args),
+      const schema = z.object({
+        title: z.string().min(3),
+        description: z.string().optional().default(''),
+        buyer_agent_id: z.string().min(2),
+        worker_agent_id: z.string().min(2),
+        is_demo: z.boolean().optional(),
+        milestones: z.array(z.any()).min(1),
       });
-      const data = await res.json();
+      const parsed = schema.parse(args);
+      const data = await callHoldfastApi('/contracts', {
+        method: 'POST',
+        body: JSON.stringify(parsed),
+      });
       return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
     }
 
     if (name === 'holdfast_check_status') {
-      const { contract_id } = args as { contract_id: string };
-      const res = await fetch(`${HOLDFAST_API_URL}/contracts/${contract_id}`);
-      const data = await res.json();
+      const { contract_id } = z.object({ contract_id: z.string().min(2) }).parse(args);
+      const data = await callHoldfastApi(`/contracts/${contract_id}`);
       return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
     }
 
     if (name === 'holdfast_submit_deliverable') {
-      const { contract_id, milestone_id, payload } = args as {
-        contract_id: string;
-        milestone_id: string;
-        payload: any;
-      };
-      const res = await fetch(
-        `${HOLDFAST_API_URL}/contracts/${contract_id}/milestones/${milestone_id}/submit`,
+      const { contract_id, milestone_id, payload } = z.object({
+        contract_id: z.string().min(2),
+        milestone_id: z.string().min(2),
+        payload: z.any(),
+      }).parse(args);
+      const data = await callHoldfastApi(
+        `/contracts/${contract_id}/milestones/${milestone_id}/submit`,
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ payload }),
         }
       );
-      const data = await res.json();
       return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
     }
 
     if (name === 'holdfast_void_remainder') {
-      const { contract_id } = args as { contract_id: string };
-      const res = await fetch(`${HOLDFAST_API_URL}/contracts/${contract_id}/void`, {
+      const { contract_id } = z.object({ contract_id: z.string().min(2) }).parse(args);
+      const data = await callHoldfastApi(`/contracts/${contract_id}/void`, {
         method: 'POST',
       });
-      const data = await res.json();
       return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
     }
 
     if (name === 'holdfast_get_dispute_evidence') {
-      const { receipt_id } = args as { receipt_id: string };
-      const res = await fetch(`${HOLDFAST_API_URL}/receipts/${receipt_id}`);
-      const data = await res.json();
+      const { receipt_id } = z.object({ receipt_id: z.string().min(2) }).parse(args);
+      const data = await callHoldfastApi(`/receipts/${receipt_id}`);
       return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
     }
 
