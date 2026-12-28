@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ShieldCheck, AlertTriangle, ArrowRight, CheckCircle2, Circle, Lock, FileCheck, RefreshCw } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CheckCircle2, Circle, Lock, Activity, Cpu } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
 
 export function DashboardPage() {
   const { activeOrg } = useAuth();
   const [contracts, setContracts] = useState<any[]>([]);
+  const [approvals, setApprovals] = useState<any[]>([]);
   const [expiring, setExpiring] = useState<any[]>([]);
   const [receipts, setReceipts] = useState<any[]>([]);
   const [systemStatus, setSystemStatus] = useState<any>(null);
@@ -17,11 +18,13 @@ export function DashboardPage() {
     setLoading(true);
     Promise.all([
       api.listContracts(activeOrg.id).catch(() => ({ contracts: [] })),
+      api.listApprovals(activeOrg.id).catch(() => ({ approvals: [] })),
       api.listExpiringAuthorizations(activeOrg.id).catch(() => ({ alerts: [] })),
       api.listReceipts(activeOrg.id).catch(() => ({ receipts: [] })),
       api.getStatus().catch(() => null),
-    ]).then(([cRes, eRes, rRes, sRes]) => {
+    ]).then(([cRes, aRes, eRes, rRes, sRes]) => {
       setContracts(cRes.contracts || []);
+      setApprovals(aRes.approvals || []);
       setExpiring(eRes.alerts || []);
       setReceipts(rRes.receipts || []);
       setSystemStatus(sRes);
@@ -29,121 +32,167 @@ export function DashboardPage() {
     });
   }, [activeOrg?.id]);
 
-  const heldCount = contracts.filter((c) => c.status === 'ESCROW_HELD' || c.status === 'PARTIALLY_SETTLED').length;
-  const completedCount = contracts.filter((c) => c.status === 'COMPLETED').length;
+  const totalVolumeCents = contracts.reduce((sum, c) => sum + Math.round(parseFloat(c.total_amount || '0') * 100), 0);
+  const heldVolumeCents = contracts
+    .filter((c) => c.status === 'ESCROW_HELD' || c.status === 'PARTIALLY_SETTLED')
+    .reduce((sum, c) => sum + Math.round(parseFloat(c.total_amount || '0') * 100), 0);
+  const pendingApprovals = approvals.filter((a) => a.status === 'PENDING');
+  const attentionCount = expiring.length + pendingApprovals.length;
+
+  const lifecycleCounts = [
+    { label: 'AWAITING APPROVAL', count: contracts.filter((c) => c.status === 'AWAITING_APPROVAL').length },
+    { label: 'AUTHORIZED HOLD', count: contracts.filter((c) => c.status === 'ESCROW_HELD').length },
+    { label: 'PARTIAL SETTLED', count: contracts.filter((c) => c.status === 'PARTIALLY_SETTLED').length },
+    { label: 'COMPLETED', count: contracts.filter((c) => c.status === 'COMPLETED').length },
+    { label: 'VOIDED', count: contracts.filter((c) => c.status === 'VOIDED').length },
+  ];
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Dashboard</h1>
-          <p style={{ margin: '0.2rem 0 0', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-            Organization: <strong>{activeOrg?.name}</strong> • Role: <span className="hf-badge">{activeOrg?.role}</span>
-          </p>
+          <div className="hf-mono" style={{ fontSize: '0.72rem', color: 'var(--signal-orange)' }}>OPERATIONAL OVERVIEW</div>
+          <h1 style={{ margin: '0.15rem 0 0', fontSize: '1.55rem' }}>{activeOrg?.name}</h1>
         </div>
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <Link to="/app/onboarding" className="hf-btn hf-btn-sm">Onboarding Guide</Link>
+          <Link to="/app/onboarding" className="hf-btn hf-btn-sm">Setup Checklist</Link>
           <Link to="/app/workspace" className="hf-btn hf-btn-primary hf-btn-sm">
-            Open Workspace <ArrowRight size={15} />
+            New Contract <ArrowRight size={14} />
           </Link>
         </div>
       </div>
 
-      {expiring.length > 0 && (
-        <div className="hf-card" style={{ borderColor: 'var(--warning)', background: 'var(--warning-soft)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, color: 'var(--warning)' }}>
-            <AlertTriangle size={18} />
-            <span>Authorization Expiry Alert ({expiring.length})</span>
-          </div>
-          <p style={{ margin: '0.35rem 0 0', fontSize: '0.875rem' }}>
-            {expiring.map((a) => `${a.title} (${a.expired ? 'EXPIRED' : `${a.hours_remaining}h left`})`).join(' • ')}
-          </p>
-        </div>
-      )}
-
-      {loading ? (
-        <div className="hf-grid hf-grid-4">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="hf-card">
-              <div className="hf-skeleton" style={{ height: 18, width: '60%', marginBottom: '0.5rem' }} />
-              <div className="hf-skeleton" style={{ height: 32, width: '40%' }} />
+      {attentionCount > 0 && (
+        <div className="hf-card" style={{ borderColor: 'var(--status-amber)', background: 'var(--status-amber-soft)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600, color: 'var(--status-amber)' }}>
+              <AlertTriangle size={17} />
+              <span>{attentionCount} item(s) require operational attention</span>
             </div>
-          ))}
-        </div>
-      ) : (
-        <div className="hf-grid hf-grid-4">
-          <div className="hf-card">
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>TOTAL CONTRACTS</div>
-            <div style={{ fontSize: '1.75rem', fontWeight: 700, marginTop: '0.25rem' }}>{contracts.length}</div>
-          </div>
-          <div className="hf-card">
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>ACTIVE HOLDS</div>
-            <div style={{ fontSize: '1.75rem', fontWeight: 700, marginTop: '0.25rem', color: 'var(--accent)' }}>{heldCount}</div>
-          </div>
-          <div className="hf-card">
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>SETTLED CONTRACTS</div>
-            <div style={{ fontSize: '1.75rem', fontWeight: 700, marginTop: '0.25rem', color: 'var(--success)' }}>{completedCount}</div>
-          </div>
-          <div className="hf-card">
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>SIGNED RECEIPTS</div>
-            <div style={{ fontSize: '1.75rem', fontWeight: 700, marginTop: '0.25rem' }}>{receipts.length}</div>
+            <div style={{ display: 'flex', gap: '0.5rem' }}>
+              {pendingApprovals.length > 0 && (
+                <Link to="/app/approvals" className="hf-btn hf-btn-sm">Review Approvals ({pendingApprovals.length})</Link>
+              )}
+            </div>
           </div>
         </div>
       )}
 
-      <div className="hf-grid hf-grid-2">
+      {/* Asymmetric Financial Overview + Operational Status */}
+      <div className="hf-grid hf-grid-asymmetric">
         <div className="hf-card">
           <div className="hf-card-header">
-            <h2 style={{ margin: 0, fontSize: '1.05rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Lock size={18} /> PayPal & AI Engine Status
-            </h2>
-            <Link to="/app/providers" className="hf-btn hf-btn-sm">Configure</Link>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', fontSize: '0.9rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: 'var(--text-secondary)' }}>PayPal Connection</span>
-              <span className={`hf-badge ${systemStatus?.paypal?.connected ? 'hf-badge-success' : 'hf-badge-warning'}`}>
-                {systemStatus?.paypal?.status || 'Checking...'}
-              </span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: 'var(--text-secondary)' }}>Organization Mode</span>
-              <span className="hf-badge hf-badge-accent">{activeOrg?.paypalMode || 'SANDBOX'}</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: 'var(--text-secondary)' }}>Active AI Arbiter</span>
-              <span className="hf-badge">{activeOrg?.aiProvider || systemStatus?.ai?.active_provider || 'gemini'}</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="hf-card">
-          <div className="hf-card-header">
-            <h2 style={{ margin: 0, fontSize: '1.05rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <FileCheck size={18} /> Recent Contracts
-            </h2>
-            <Link to="/app/workspace" className="hf-btn hf-btn-sm">View All</Link>
-          </div>
-          {contracts.length === 0 ? (
-            <div style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
-              No contracts in this organization yet.{' '}
-              <Link to="/app/workspace">Create your first contract</Link> or follow the{' '}
-              <Link to="/app/onboarding">Onboarding Guide</Link>.
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-              {contracts.slice(0, 4).map((c) => (
-                <div key={c.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', padding: '0.5rem', borderRadius: 8, background: 'var(--bg-subtle)' }}>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 600, fontSize: '0.875rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.title}</div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>${c.total_amount} {c.currency}</div>
-                  </div>
-                  <span className="hf-badge">{c.status}</span>
+            <div>
+              <div className="hf-label">Contracted Authorization Volume</div>
+              {loading ? (
+                <div className="hf-skeleton" style={{ height: 38, width: 180 }} />
+              ) : (
+                <div className="hf-mono" style={{ fontSize: '2.15rem', fontWeight: 700, lineHeight: 1.1 }}>
+                  ${(totalVolumeCents / 100).toFixed(2)} <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>USD</span>
                 </div>
-              ))}
+              )}
             </div>
-          )}
+            <div style={{ textAlign: 'right' }}>
+              <div className="hf-label">Active Held Funds</div>
+              <div className="hf-mono" style={{ fontSize: '1.25rem', fontWeight: 600, color: 'var(--signal-orange)' }}>
+                ${(heldVolumeCents / 100).toFixed(2)}
+              </div>
+            </div>
+          </div>
+
+          <div className="hf-label" style={{ marginTop: '0.5rem' }}>Lifecycle Distribution</div>
+          <div className="hf-timeline">
+            {lifecycleCounts.map((item) => (
+              <div key={item.label} className="hf-timeline-step" style={{ padding: '0.65rem' }}>
+                <div className="hf-mono" style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>{item.label}</div>
+                <div className="hf-mono" style={{ fontSize: '1.2rem', fontWeight: 700, marginTop: 2 }}>{item.count}</div>
+              </div>
+            ))}
+          </div>
         </div>
+
+        <div className="hf-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '1rem' }}>
+          <div>
+            <div className="hf-card-header" style={{ marginBottom: '0.75rem' }}>
+              <span style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                <Activity size={16} style={{ color: 'var(--signal-orange)' }} /> System & Verification Posture
+              </span>
+              <Link to="/app/providers" className="hf-btn hf-btn-sm">Configure</Link>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', fontSize: '0.86rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span style={{ color: 'var(--text-muted)' }}>PayPal Engine</span>
+                <span className={`hf-badge ${systemStatus?.paypal?.connected ? 'hf-badge-success' : 'hf-badge-warning'}`}>
+                  {systemStatus?.paypal?.status || 'CHECKING'}
+                </span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span style={{ color: 'var(--text-muted)' }}>AI Arbiter</span>
+                <span className="hf-badge">
+                  <Cpu size={12} /> {(activeOrg?.aiProvider || 'gemini').toUpperCase()}
+                </span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span style={{ color: 'var(--text-muted)' }}>Signed Receipts</span>
+                <span className="hf-mono" style={{ fontWeight: 600 }}>{receipts.length}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span style={{ color: 'var(--text-muted)' }}>Human Reviews Pending</span>
+                <span className={`hf-badge ${pendingApprovals.length > 0 ? 'hf-badge-warning' : 'hf-badge-success'}`}>
+                  {pendingApprovals.length}
+                </span>
+              </div>
+            </div>
+          </div>
+          <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', borderTop: '1px solid var(--border-subtle)', paddingTop: '0.65rem' }}>
+            <Lock size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+            Role: <strong style={{ color: 'var(--text-ivory)' }}>{activeOrg?.role}</strong> • Mode: <strong style={{ color: 'var(--text-ivory)' }}>{activeOrg?.paypalMode}</strong>
+          </div>
+        </div>
+      </div>
+
+      {/* Recent Transactions */}
+      <div className="hf-card">
+        <div className="hf-card-header">
+          <h2 style={{ margin: 0, fontSize: '1.05rem' }}>Recent Contracts & Transactions</h2>
+          <Link to="/app/transactions" className="hf-btn hf-btn-sm">Open Explorer</Link>
+        </div>
+        {contracts.length === 0 ? (
+          <div className="hf-card-elevated" style={{ textAlign: 'center', padding: '2rem 1rem' }}>
+            <p style={{ margin: '0 0 0.75rem', color: 'var(--text-muted)' }}>
+              No contracts recorded in this workspace yet.
+            </p>
+            <Link to="/app/workspace" className="hf-btn hf-btn-primary hf-btn-sm">Create First Contract</Link>
+          </div>
+        ) : (
+          <div className="hf-table-wrap">
+            <table className="hf-table">
+              <thead>
+                <tr>
+                  <th>Contract</th>
+                  <th>Worker Agent</th>
+                  <th>Amount</th>
+                  <th>Status</th>
+                  <th>PayPal Order</th>
+                </tr>
+              </thead>
+              <tbody>
+                {contracts.slice(0, 6).map((c) => (
+                  <tr key={c.id}>
+                    <td>
+                      <div style={{ fontWeight: 600 }}>{c.title}</div>
+                      <div className="hf-mono" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{c.id}</div>
+                    </td>
+                    <td className="hf-mono" style={{ fontSize: '0.8rem' }}>{c.worker_agent_id}</td>
+                    <td className="hf-mono" style={{ fontWeight: 600 }}>${c.total_amount} {c.currency}</td>
+                    <td><span className="hf-badge">{c.status}</span></td>
+                    <td className="hf-mono" style={{ fontSize: '0.78rem' }}>{c.paypal_order_id || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -176,10 +225,8 @@ export function OnboardingPage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       <div>
-        <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Guided Onboarding</h1>
-        <p style={{ margin: '0.25rem 0 0', color: 'var(--text-secondary)' }}>
-          Follow these 8 steps to configure PayPal Sandbox, AI verification, and your first milestone contract.
-        </p>
+        <div className="hf-mono" style={{ fontSize: '0.72rem', color: 'var(--signal-orange)' }}>GUIDED SETUP</div>
+        <h1 style={{ margin: '0.15rem 0 0', fontSize: '1.5rem' }}>Onboarding Checklist</h1>
       </div>
 
       <div className="hf-grid hf-grid-2">
@@ -187,13 +234,13 @@ export function OnboardingPage() {
           <div key={s.num} className="hf-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem' }}>
             <div style={{ display: 'flex', gap: '0.75rem' }}>
               {s.done ? (
-                <CheckCircle2 size={22} style={{ color: 'var(--success)', flexShrink: 0, marginTop: 2 }} />
+                <CheckCircle2 size={20} style={{ color: 'var(--status-green)', flexShrink: 0, marginTop: 2 }} />
               ) : (
-                <Circle size={22} style={{ color: 'var(--text-muted)', flexShrink: 0, marginTop: 2 }} />
+                <Circle size={20} style={{ color: 'var(--text-muted)', flexShrink: 0, marginTop: 2 }} />
               )}
               <div>
-                <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>Step {s.num}: {s.title}</div>
-                <p style={{ margin: '0.25rem 0 0', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{s.desc}</p>
+                <div style={{ fontWeight: 600, fontSize: '0.94rem' }}>Step {s.num}: {s.title}</div>
+                <p style={{ margin: '0.25rem 0 0', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>{s.desc}</p>
               </div>
             </div>
             <Link to={s.link} className="hf-btn hf-btn-sm">Open</Link>
