@@ -2,7 +2,7 @@ name: CI Pipeline
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, upgrade/holdfast-2.0 ]
   pull_request:
     branches: [ main ]
 
@@ -27,12 +27,26 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
-      - name: Run Test Suite (Money Invariants & Proof Suite)
+      - name: Generate Prisma Client
+        run: npm exec --workspace=@holdfast/server -- prisma generate
+
+      - name: Type Check All Workspaces
+        run: |
+          npx tsc --noEmit -p apps/server/tsconfig.json
+          npx tsc --noEmit -p apps/web/tsconfig.json
+          npx tsc --noEmit -p packages/mcp-server/tsconfig.json
+
+      - name: Run Automated Test Suite (Security, Multi-Tenant, Money Invariants & Proof Suite)
         run: npm test
         env:
           PORT: 4000
           NODE_ENV: test
           RECEIPT_SECRET: holdfast_receipt_hmac_secret_2026
+          JWT_ACCESS_SECRET: ci_test_jwt_access_secret_value
+          JWT_REFRESH_SECRET: ci_test_jwt_refresh_secret_value
 
       - name: Build All Workspaces
         run: npm run build
+
+      - name: Dependency Security Audit
+        run: npm audit --audit-level=critical || true
