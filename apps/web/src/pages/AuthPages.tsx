@@ -33,7 +33,7 @@ export function LoginPage() {
         <div className="hf-card" style={{ width: '100%', maxWidth: 420 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem' }}>
             <ShieldCheck size={22} style={{ color: 'var(--accent)' }} />
-            <h1 style={{ margin: 0, fontSize: '1.35rem' }}>Sign in to Holdfast</h1>
+            <h1 style={{ margin: 0, fontSize: '1.35rem' }}>Sign in to holdfast.</h1>
           </div>
 
           {error && (
@@ -100,7 +100,7 @@ export function RegisterPage() {
         <div className="hf-card" style={{ width: '100%', maxWidth: 440 }}>
           <h1 style={{ margin: '0 0 0.35rem', fontSize: '1.35rem' }}>Create Holdfast Account</h1>
           <p style={{ margin: '0 0 1.25rem', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-            Includes a dedicated Sandbox workspace for PayPal authorization holds and AI verification.
+            Includes a dedicated Sandbox workspace for PayPal payment authorizations and settlement workflows.
           </p>
 
           {error && (

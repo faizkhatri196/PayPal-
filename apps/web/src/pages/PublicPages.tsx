@@ -1,156 +1,141 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ShieldCheck, Lock, Cpu, FileCheck, ArrowRight, CheckCircle2,
-  HelpCircle, BookOpen, Terminal, AlertTriangle, ChevronRight,
+  Lock, FileCheck, ArrowRight, CheckCircle2, HelpCircle,
+  BookOpen, Terminal, AlertTriangle, RefreshCw, ShieldCheck,
 } from 'lucide-react';
 import { PublicLayout } from '../components/PublicLayout';
 
 export function LandingPage() {
-  const [activePreviewStage, setActivePreviewStage] = useState(3);
-
-  const previewStages = [
-    { id: '01', code: 'AGREEMENT', title: 'Contract & Criteria', detail: 'Milestone schemas, minor-unit bounds ($15.00), buyer/worker identities locked.' },
-    { id: '02', code: 'PAYMENT HOLD', title: 'PayPal Authorization', detail: 'Orders v2 intent=AUTHORIZE reserves buyer funds up to 29 days.' },
-    { id: '03', code: 'DELIVERY', title: 'Agent Deliverable', detail: 'Worker submits structured JSON payload; SHA-256 hash computed.' },
-    { id: '04', code: 'VERIFICATION', title: 'Gate 1 + Gate 2 Audit', detail: 'Deterministic assertions pass; AI arbiter scans for prompt injection.' },
-    { id: '05', code: 'RELEASE', title: 'Idempotent Capture', detail: 'Payments v2 capture executes with PayPal-Request-Id; HMAC receipt issued.' },
-  ];
-
   return (
     <PublicLayout>
       {/* Hero */}
-      <section style={{ padding: '4.5rem 0 3.5rem', borderBottom: '1px solid var(--border-subtle)' }}>
+      <section style={{ padding: '4.5rem 0 4rem', background: 'var(--bg-surface)', borderBottom: '1px solid var(--border-subtle)' }}>
         <div className="hf-container">
-          <div style={{ maxWidth: 820 }}>
-            <div className="hf-badge hf-badge-accent" style={{ marginBottom: '1.25rem' }}>
-              PAYPAL AUTHORIZATION & MILESTONE RELEASE INFRASTRUCTURE
-            </div>
-            <h1 style={{ fontSize: 'clamp(2.25rem, 5vw, 3.65rem)', lineHeight: 1.08, margin: '0 0 1.25rem', fontWeight: 700 }}>
-              Commerce moves faster when trust is built in.
-            </h1>
-            <p style={{ fontSize: '1.125rem', color: 'var(--text-secondary)', margin: '0 0 2rem', maxWidth: 660 }}>
-              Payment authorization, evidence verification and milestone-based release infrastructure for AI-powered commerce.
-            </p>
-            <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-              <Link to="/register" className="hf-btn hf-btn-primary">
-                Explore the platform <ArrowRight size={16} />
-              </Link>
-              <Link to="/docs" className="hf-btn">
-                View developer documentation
-              </Link>
-            </div>
-          </div>
-
-          {/* Product-Interface Hero Preview */}
-          <div className="hf-card" style={{ marginTop: '3rem', padding: '1.5rem', borderColor: 'var(--border-strong)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.25rem', paddingBottom: '0.85rem', borderBottom: '1px solid var(--border-subtle)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-                <span className="hf-mono" style={{ fontSize: '0.8rem', fontWeight: 600 }}>CONTRACT ct_intel_pipeline</span>
-                <span className="hf-badge hf-badge-warning">ILLUSTRATIVE WORKFLOW PREVIEW</span>
+          <div className="hf-grid hf-grid-asymmetric" style={{ alignItems: 'center', gap: '2.5rem' }}>
+            <div>
+              <div className="hf-mono" style={{ fontSize: '0.75rem', fontWeight: 600, letterSpacing: '0.08em', color: 'var(--accent)', marginBottom: '0.85rem' }}>
+                PAYMENTS INFRASTRUCTURE
               </div>
-              <div className="hf-mono" style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                AUTH HOLD: $35.00 USD • PAYPAL ORDERS V2
+              <h1 style={{ fontSize: 'clamp(2.2rem, 4.5vw, 3.35rem)', lineHeight: 1.08, margin: '0 0 1.15rem', fontWeight: 800 }}>
+                Move money with confidence.
+              </h1>
+              <p style={{ fontSize: '1.1rem', color: 'var(--text-secondary)', margin: '0 0 2rem', maxWidth: 540 }}>
+                One reliable platform for payment authorization, transaction control and settlement workflows.
+              </p>
+              <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+                <Link to="/register" className="hf-btn hf-btn-primary">
+                  Get started →
+                </Link>
+                <Link to="/docs" className="hf-btn">
+                  Documentation
+                </Link>
               </div>
             </div>
 
-            <div className="hf-timeline" style={{ marginBottom: '1.25rem' }}>
-              {previewStages.map((s, idx) => {
-                const isDone = idx < activePreviewStage;
-                const isActive = idx === activePreviewStage;
-                return (
-                  <button
-                    key={s.code}
-                    type="button"
-                    onClick={() => setActivePreviewStage(idx)}
-                    className={`hf-timeline-step ${isActive ? 'active' : isDone ? 'done' : ''}`}
-                    style={{ textAlign: 'left', cursor: 'pointer', color: 'inherit' }}
-                  >
-                    <div className="hf-mono" style={{ fontSize: '0.68rem', color: isActive ? 'var(--signal-orange)' : isDone ? 'var(--status-green)' : 'var(--text-muted)', fontWeight: 600 }}>
-                      {s.id} / {s.code}
-                    </div>
-                    <div style={{ fontWeight: 600, fontSize: '0.9rem', marginTop: 4 }}>{s.title}</div>
-                  </button>
-                );
-              })}
-            </div>
+            {/* Conceptual Payment Overview Card */}
+            <div className="hf-card" style={{ padding: '1.5rem', borderColor: 'var(--border-strong)', boxShadow: 'var(--shadow-md)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+                <span className="hf-mono" style={{ fontSize: '0.74rem', fontWeight: 600, letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
+                  PAYMENT OVERVIEW
+                </span>
+                <span className="hf-badge hf-badge-success">Operational</span>
+              </div>
 
-            <div className="hf-card-elevated" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
-              <div>
-                <div className="hf-mono" style={{ fontSize: '0.75rem', color: 'var(--signal-orange)' }}>
-                  STAGE {previewStages[activePreviewStage].id}: {previewStages[activePreviewStage].code}
+              <div className="hf-mono" style={{ fontSize: '2rem', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.15 }}>
+                ₹12,48,500.00
+              </div>
+              <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: 4, marginBottom: '1.25rem' }}>
+                Illustrative transaction volume
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.75rem', paddingTop: '1rem', borderTop: '1px solid var(--border-subtle)' }}>
+                <div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Authorized</div>
+                  <div className="hf-mono" style={{ fontWeight: 700, fontSize: '0.95rem', marginTop: 2 }}>₹8,25,000</div>
                 </div>
-                <div style={{ fontSize: '0.95rem', marginTop: 4 }}>{previewStages[activePreviewStage].detail}</div>
+                <div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Captured</div>
+                  <div className="hf-mono" style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--emerald)', marginTop: 2 }}>₹3,80,000</div>
+                </div>
+                <div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Under review</div>
+                  <div className="hf-mono" style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--amber)', marginTop: 2 }}>₹43,500</div>
+                </div>
               </div>
-              <span className="hf-badge hf-badge-success">DETERMINISTIC BARRIER ENFORCED</span>
+
+              <div style={{ marginTop: '1.1rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border-subtle)', fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                Conceptual visual direction — figures are illustrative.
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Architecture Pillars */}
+      {/* Payment Capabilities */}
       <section style={{ padding: '4rem 0', borderBottom: '1px solid var(--border-subtle)' }}>
         <div className="hf-container">
           <div style={{ maxWidth: 640, marginBottom: '2.25rem' }}>
-            <div className="hf-mono" style={{ fontSize: '0.75rem', color: 'var(--signal-orange)', marginBottom: '0.5rem' }}>01 / CORE INFRASTRUCTURE</div>
-            <h2 style={{ fontSize: '1.85rem', margin: '0 0 0.5rem' }}>Built for financial invariants, not optimistic guesses.</h2>
+            <h2 style={{ fontSize: '1.75rem', margin: '0 0 0.5rem' }}>Payment infrastructure built for confident commerce.</h2>
             <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
-              Every payment transition is guarded by integer minor-unit arithmetic, PayPal idempotency keys, and fail-safe verification gates.
+              Control every stage from buyer authorization hold through partial milestone capture, reconciliation, and dispute-ready proof.
             </p>
           </div>
 
           <div className="hf-grid hf-grid-3">
             <div className="hf-card">
-              <Lock size={20} style={{ color: 'var(--signal-orange)', marginBottom: '0.85rem' }} />
-              <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.1rem' }}>Payment Lifecycle Engine</h3>
-              <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-                PayPal Orders v2 authorization holds, partial milestone captures, voids, refunds, verified webhooks, and timeout reconciliation.
+              <Lock size={20} style={{ color: 'var(--accent)', marginBottom: '0.75rem' }} />
+              <h3 style={{ margin: '0 0 0.45rem', fontSize: '1.05rem' }}>Authorization & Capture</h3>
+              <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
+                Reserve buyer funds with PayPal Orders v2 authorization holds, execute partial or full captures, void uncaptured balances, and issue refunds.
               </p>
             </div>
             <div className="hf-card">
-              <Cpu size={20} style={{ color: 'var(--signal-orange)', marginBottom: '0.85rem' }} />
-              <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.1rem' }}>Veto-Only AI Verification</h3>
-              <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-                Gate 1 validates schemas deterministically. Gate 2 audits for prompt injections using Gemini, Groq, or OpenAI—failing safely into human review.
+              <RefreshCw size={20} style={{ color: 'var(--accent)', marginBottom: '0.75rem' }} />
+              <h3 style={{ margin: '0 0 0.45rem', fontSize: '1.05rem' }}>Idempotency & Reconciliation</h3>
+              <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
+                Minor-unit integer arithmetic, PayPal-Request-Id idempotency, verified webhooks, and live authorization reconciliation on network timeouts.
               </p>
             </div>
             <div className="hf-card">
-              <FileCheck size={20} style={{ color: 'var(--signal-orange)', marginBottom: '0.85rem' }} />
-              <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.1rem' }}>Cryptographic Evidence Vault</h3>
-              <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-                Versioned acceptance receipts serialized in canonical JSON, signed with HMAC-SHA256, and verifiable in constant time.
+              <FileCheck size={20} style={{ color: 'var(--accent)', marginBottom: '0.75rem' }} />
+              <h3 style={{ margin: '0 0 0.45rem', fontSize: '1.05rem' }}>Verification & Settlement Proof</h3>
+              <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
+                Deterministic delivery checks backed by automated security screening and HMAC-SHA256 signed acceptance receipts for dispute resolution.
               </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Developer & Security Band */}
+      {/* Workflow & Developer Section */}
       <section style={{ padding: '4rem 0' }}>
         <div className="hf-container">
           <div className="hf-grid hf-grid-2">
             <div className="hf-card">
-              <div className="hf-mono" style={{ fontSize: '0.75rem', color: 'var(--signal-orange)', marginBottom: '0.5rem' }}>02 / DEVELOPER & MCP</div>
-              <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.35rem' }}>Versioned REST & MCP Server</h3>
-              <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '1rem' }}>
-                Integrate autonomous agents via `@holdfast/mcp-server` or `/api/v1` with organization-scoped API keys and RBAC enforcement.
+              <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.2rem' }}>Authorization & Settlement Workflow</h3>
+              <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', marginBottom: '1rem' }}>
+                Each transaction moves through explicit, auditable states from agreement to final capture.
               </p>
-              <pre style={{ background: 'var(--bg-obsidian)', border: '1px solid var(--border-subtle)', padding: '0.9rem', borderRadius: 8, overflowX: 'auto', fontSize: '0.78rem', margin: 0 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', fontSize: '0.85rem' }}>
+                <div><strong>1. Authorize:</strong> Create PayPal order with <code>intent=AUTHORIZE</code> (29-day hold).</div>
+                <div><strong>2. Verify:</strong> Validate milestone deliverables against deterministic policy rules.</div>
+                <div><strong>3. Capture:</strong> Settle approved tranches idempotently and mint signed receipts.</div>
+                <div><strong>4. Reconcile:</strong> Verify live PayPal state and handle voids or refunds cleanly.</div>
+              </div>
+            </div>
+
+            <div className="hf-card">
+              <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.2rem' }}>Developer Integration</h3>
+              <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', marginBottom: '1rem' }}>
+                Connect your backend or autonomous workflows via versioned REST endpoints, signed webhooks, and the Holdfast MCP server.
+              </p>
+              <pre style={{ background: 'var(--bg-subtle)', padding: '0.85rem', borderRadius: 6, overflowX: 'auto', fontSize: '0.78rem', margin: '0 0 1rem' }}>
 {`POST /api/v1/orgs/:orgId/contracts
 POST /api/v1/orgs/:orgId/contracts/:id/authorize
 POST /api/v1/orgs/:orgId/contracts/:id/milestones/:msId/submit`}
               </pre>
-            </div>
-            <div className="hf-card">
-              <div className="hf-mono" style={{ fontSize: '0.75rem', color: 'var(--signal-orange)', marginBottom: '0.5rem' }}>03 / SECURITY ARCHITECTURE</div>
-              <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.35rem' }}>Multi-Tenant Isolation & Audit</h3>
-              <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '1rem' }}>
-                Organization-level tenant boundaries, role-based permissions (`OWNER`, `ADMIN`, `MANAGER`, `OPERATOR`, `VIEWER`), and PostgreSQL audit persistence.
-              </p>
-              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                <Link to="/security" className="hf-btn hf-btn-sm">Security Architecture <ChevronRight size={14} /></Link>
-                <Link to="/faq" className="hf-btn hf-btn-sm">Read FAQ <ChevronRight size={14} /></Link>
-              </div>
+              <Link to="/docs" className="hf-btn hf-btn-sm">Read API Documentation <ArrowRight size={14} /></Link>
             </div>
           </div>
         </div>
@@ -161,27 +146,26 @@ POST /api/v1/orgs/:orgId/contracts/:id/milestones/:msId/submit`}
 
 export function HowItWorksPage() {
   const stages = [
-    { step: '01', title: 'Agreement & Milestone Schema', desc: 'Buyer organization defines milestones, minor-unit USD amounts, and deterministic JSON criteria.' },
-    { step: '02', title: 'PayPal Authorization Hold', desc: 'Holdfast creates an Orders v2 order (intent=AUTHORIZE) and tracks the 29-day authorization hold.' },
-    { step: '03', title: 'Gate 1: Deterministic Verification', desc: 'Code validates payload non-emptiness, required keys, positive numeric bounds, and SHA-256 hash.' },
-    { step: '04', title: 'Gate 2: Adversarial AI Audit', desc: 'Selected AI provider (Gemini, Groq, OpenAI) scans for prompt injection. Outages enter human review.' },
-    { step: '05', title: 'Idempotent Capture & Receipt', desc: 'Payments v2 capture executes with PayPal-Request-Id and mints an HMAC-SHA256 Acceptance Receipt.' },
+    { step: '01', title: 'Agreement & Schedule', desc: 'Define payment amount, currency, counterparties, and milestone release criteria.' },
+    { step: '02', title: 'Authorization Hold', desc: 'Buyer approves PayPal Orders v2 authorization, reserving funds up to 29 days.' },
+    { step: '03', title: 'Delivery & Policy Check', desc: 'Submitted deliverables undergo deterministic schema and bounds verification.' },
+    { step: '04', title: 'Security Screening', desc: 'Automated risk checks flag anomalies or route uncertain items to manual review.' },
+    { step: '05', title: 'Capture & Receipt', desc: 'Payments v2 capture executes idempotently and issues an HMAC-SHA256 receipt.' },
   ];
 
   return (
     <PublicLayout>
       <div className="hf-container" style={{ padding: '3rem 1rem' }}>
-        <div className="hf-mono" style={{ fontSize: '0.75rem', color: 'var(--signal-orange)', marginBottom: '0.5rem' }}>ARCHITECTURE</div>
-        <h1 style={{ margin: '0 0 0.5rem' }}>Five-Stage Payment & Verification Lifecycle</h1>
-        <p style={{ color: 'var(--text-secondary)', marginBottom: '2rem', maxWidth: 700 }}>
+        <h1 style={{ margin: '0 0 0.5rem' }}>Authorization & Capture Workflow</h1>
+        <p style={{ color: 'var(--text-secondary)', marginBottom: '2rem', maxWidth: 680 }}>
           Holdfast coordinates PayPal two-step authorization holds and milestone-based captures without holding custodial escrow accounts.
         </p>
         <div className="hf-timeline">
           {stages.map((s) => (
             <div key={s.step} className="hf-timeline-step">
-              <div className="hf-mono" style={{ fontSize: '0.75rem', color: 'var(--signal-orange)', fontWeight: 600 }}>STAGE {s.step}</div>
-              <h3 style={{ margin: '0.35rem 0', fontSize: '1rem' }}>{s.title}</h3>
-              <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.85rem' }}>{s.desc}</p>
+              <div className="hf-mono" style={{ fontSize: '0.74rem', color: 'var(--accent)', fontWeight: 600 }}>STEP {s.step}</div>
+              <h3 style={{ margin: '0.35rem 0', fontSize: '0.98rem' }}>{s.title}</h3>
+              <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.84rem' }}>{s.desc}</p>
             </div>
           ))}
         </div>
@@ -193,16 +177,16 @@ export function HowItWorksPage() {
 export function HelpCenterPage() {
   const [query, setQuery] = useState('');
   const topics = [
-    { title: 'What is Holdfast Protocol?', body: 'Multi-tenant trust infrastructure for AI-powered commerce combining PayPal authorization holds, two-gate verification, and cryptographic acceptance receipts.' },
+    { title: 'What is Holdfast?', body: 'Holdfast is payment gateway and transaction control infrastructure for authorization holds, milestone-based captures, and verifiable settlement receipts.' },
     { title: 'How do authorization holds work?', body: 'PayPal Orders v2 (intent=AUTHORIZE) reserves buyer funds for up to 29 days until milestone capture or void.' },
-    { title: 'How are milestones verified?', body: 'Gate 1 runs deterministic schema, key, and bounds checks. Only deterministic rules can permit fund progression.' },
-    { title: 'How does AI verification work?', body: 'Gate 2 uses Gemini, Groq, or OpenAI plus injection heuristics strictly in Veto-Only mode.' },
-    { title: 'What happens when verification fails or AI is unavailable?', body: 'Failed checks reject the milestone. If the AI provider is unavailable, the milestone enters VERIFICATION_PENDING for human review.' },
-    { title: 'How are payments captured, voided, and refunded?', body: 'Captures and voids use unique PayPal-Request-Id headers. Admins and Owners can issue refunds on settled captures.' },
-    { title: 'How do users manage teams and roles?', body: 'Organizations enforce RBAC across OWNER, ADMIN, MANAGER, OPERATOR, and VIEWER roles with invite links.' },
+    { title: 'How are milestones verified?', body: 'Deterministic rules check payload schemas, required keys, and numeric bounds before any capture is permitted.' },
+    { title: 'How does automated security screening work?', body: 'Supporting verification checks inspect deliverables for anomalies and prompt injection, routing uncertain cases to human review.' },
+    { title: 'What happens when verification fails or is unavailable?', body: 'Failed checks reject the milestone without moving funds. Provider unavailability enters VERIFICATION_PENDING for manual approval.' },
+    { title: 'How are captures, voids, and refunds handled?', body: 'Captures and voids use unique PayPal-Request-Id headers. Admins and Owners can issue refunds on settled captures.' },
+    { title: 'How do teams and permissions work?', body: 'Organizations enforce role-based access control across OWNER, ADMIN, MANAGER, OPERATOR, and VIEWER roles.' },
     { title: 'How does the Evidence Vault work?', body: 'Every settled milestone mints a versioned receipt signed with HMAC-SHA256 over canonical JSON, verifiable in constant time.' },
-    { title: 'How do developers integrate the MCP server?', body: 'Generate an API key in Developer Center and configure HOLDFAST_API_KEY and HOLDFAST_ORG_ID for @holdfast/mcp-server.' },
-    { title: 'Sandbox vs Live Mode & Troubleshooting', body: 'Organizations default to Sandbox. Live mode requires PAYPAL_LIVE_ENABLED=true on the server. Use Reconciliation Center for timeout recovery.' },
+    { title: 'Developer API & MCP integration', body: 'Generate an organization API key in Developer Credentials and use /api/v1 or @holdfast/mcp-server.' },
+    { title: 'Sandbox vs Live Mode & Reconciliation', body: 'Accounts default to Sandbox. Live mode requires explicit server configuration. Use Reconciliation Center for timeout recovery.' },
   ];
 
   const filtered = topics.filter(
@@ -213,14 +197,14 @@ export function HelpCenterPage() {
     <PublicLayout>
       <div className="hf-container" style={{ padding: '3rem 1rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.5rem' }}>
-          <HelpCircle size={22} style={{ color: 'var(--signal-orange)' }} />
+          <HelpCircle size={22} style={{ color: 'var(--accent)' }} />
           <h1 style={{ margin: 0 }}>Help Center</h1>
         </div>
         <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>
-          Operational documentation for finance teams, reviewers, and integration engineers.
+          Guides for finance teams, reviewers, and developers using Holdfast.
         </p>
         <div style={{ maxWidth: 440, marginBottom: '1.75rem' }}>
-          <input className="hf-input" placeholder="Search documentation..." value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input className="hf-input" placeholder="Search help topics..." value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
         <div className="hf-grid hf-grid-2">
           {filtered.map((t) => (
@@ -238,18 +222,17 @@ export function HelpCenterPage() {
 export function FaqPage() {
   const sections = [
     {
-      category: 'Security & Isolation',
+      category: 'Payments & PayPal',
       items: [
-        { q: 'Can an AI agent approve its own payment?', a: 'No. Gate 2 AI is strictly Veto-Only. Deterministic Gate 1 rules and authorized human roles govern payment release.' },
-        { q: 'Are organizations isolated?', a: 'Yes. Every contract, milestone, receipt, and audit log is scoped to organizationId and verified against database membership.' },
-        { q: 'Does HMAC signing make storage immutable?', a: 'No. HMAC-SHA256 verifies payload integrity and origin authenticity; storage durability is provided by PostgreSQL persistence.' },
+        { q: 'Is Holdfast a legally regulated escrow account?', a: 'No. Holdfast uses PayPal two-step Authorization Hold and Capture. It reserves funds up to 29 days and does not hold custodial trust accounts.' },
+        { q: 'How are PayPal timeouts handled?', a: 'Uncertain operations enter RECONCILIATION_REQUIRED and query PayPal authorization status before retrying.' },
       ],
     },
     {
-      category: 'Payments & PayPal',
+      category: 'Security & Isolation',
       items: [
-        { q: 'Is Holdfast a regulated escrow account?', a: 'No. Holdfast is payment authorization and milestone-based capture infrastructure built on PayPal Authorization Hold and Capture.' },
-        { q: 'How are PayPal timeouts handled?', a: 'Uncertain operations transition to RECONCILIATION_REQUIRED and query PayPal authorization status before retrying.' },
+        { q: 'Are organizations isolated from each other?', a: 'Yes. Every payment, contract, receipt, and audit log is scoped to organizationId and verified against database membership.' },
+        { q: 'Can automated verification release funds on its own?', a: 'No. Deterministic policy rules and authorized human roles govern payment capture.' },
       ],
     },
   ];
@@ -283,19 +266,19 @@ export function ApiDocsPage() {
     <PublicLayout>
       <div className="hf-container" style={{ padding: '3rem 1rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.5rem' }}>
-          <BookOpen size={22} style={{ color: 'var(--signal-orange)' }} />
+          <BookOpen size={22} style={{ color: 'var(--accent)' }} />
           <h1 style={{ margin: 0 }}>Developer Documentation</h1>
         </div>
         <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>
-          REST API (<code>/api/v1</code>) and Model Context Protocol (<code>@holdfast/mcp-server</code>) specification.
+          REST API (<code>/api/v1</code>) and Model Context Protocol (<code>@holdfast/mcp-server</code>) reference.
         </p>
         <div className="hf-grid" style={{ gap: '1rem' }}>
           <div className="hf-card">
-            <h3 style={{ margin: '0 0 0.5rem' }}>Endpoints & Authentication</h3>
+            <h3 style={{ margin: '0 0 0.5rem' }}>Authentication & Endpoints</h3>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', marginBottom: '0.75rem' }}>
-              Pass <code>Authorization: Bearer &lt;jwt&gt;</code> or <code>x-api-key: hf_live_...</code>.
+              Authenticate with <code>Authorization: Bearer &lt;jwt&gt;</code> or <code>x-api-key: hf_live_...</code>.
             </p>
-            <pre style={{ background: 'var(--bg-obsidian)', border: '1px solid var(--border-subtle)', padding: '0.9rem', borderRadius: 8, overflowX: 'auto', fontSize: '0.8rem', margin: 0 }}>
+            <pre style={{ background: 'var(--bg-subtle)', padding: '0.9rem', borderRadius: 8, overflowX: 'auto', fontSize: '0.8rem', margin: 0 }}>
 {`POST /api/v1/auth/register
 POST /api/v1/auth/login
 POST /api/v1/auth/refresh
@@ -329,21 +312,24 @@ export function SecurityPrivacyPage() {
   return (
     <PublicLayout>
       <div className="hf-container" style={{ padding: '3rem 1rem' }}>
-        <h1 style={{ margin: '0 0 0.75rem' }}>Security & Privacy Architecture</h1>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.5rem' }}>
+          <ShieldCheck size={22} style={{ color: 'var(--accent)' }} />
+          <h1 style={{ margin: 0 }}>Security & Reliability</h1>
+        </div>
         <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem', maxWidth: 720 }}>
-          Engineered against OWASP API Security Top 10 with strict tenant boundaries, minor-unit arithmetic, and verified webhooks.
+          Built around OWASP API Security Top 10, minor-unit financial arithmetic, verified PayPal webhooks, and strict tenant isolation.
         </p>
         <div className="hf-grid hf-grid-2">
           <div className="hf-card">
             <h3 style={{ margin: '0 0 0.45rem' }}>Tenant Isolation & RBAC</h3>
             <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
-              Every request authenticates JWT or API key identity and verifies organization membership and role permissions in the database.
+              Every request verifies JWT or API key identity and checks live organization membership and role permissions in PostgreSQL.
             </p>
           </div>
           <div className="hf-card">
-            <h3 style={{ margin: '0 0 0.45rem' }}>Cryptographic Integrity</h3>
+            <h3 style={{ margin: '0 0 0.45rem' }}>Cryptographic Receipts</h3>
             <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
-              Versioned receipts use recursive canonical JSON and HMAC-SHA256 verified with <code>crypto.timingSafeEqual</code>.
+              Versioned acceptance receipts use canonical JSON and HMAC-SHA256 verified with <code>crypto.timingSafeEqual</code>.
             </p>
           </div>
         </div>
@@ -356,10 +342,10 @@ export function NotFoundPage() {
   return (
     <PublicLayout>
       <div className="hf-container" style={{ padding: '5rem 1rem', textAlign: 'center' }}>
-        <AlertTriangle size={36} style={{ color: 'var(--signal-orange)', marginBottom: '1rem' }} />
-        <h1 style={{ margin: '0 0 0.5rem' }}>404 — Route Not Found</h1>
+        <AlertTriangle size={36} style={{ color: 'var(--amber)', marginBottom: '1rem' }} />
+        <h1 style={{ margin: '0 0 0.5rem' }}>404 — Page Not Found</h1>
         <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>
-          The requested endpoint or page does not exist.
+          The requested page does not exist or has moved.
         </p>
         <Link to="/" className="hf-btn hf-btn-primary">Return Home</Link>
       </div>
