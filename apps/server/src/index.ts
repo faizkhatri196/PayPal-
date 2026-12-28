@@ -9,7 +9,7 @@ import { apiRouter } from './api/routes.js';
 import { authRouter } from './api/authRoutes.js';
 import { v1Router } from './api/v1Routes.js';
 import { logger } from './utils/logger.js';
-import { checkDatabaseHealth } from './db/prisma.js';
+import { checkDatabaseHealth, ensureDatabaseSchema } from './db/prisma.js';
 import { cache } from './utils/redis.js';
 
 const app = express();
@@ -124,6 +124,7 @@ app.use((err: any, req: express.Request, res: express.Response, _next: express.N
 });
 
 if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
+  ensureDatabaseSchema().catch(() => {});
   app.listen(CONFIG.PORT, () => {
     logger.info({
       port: CONFIG.PORT,
