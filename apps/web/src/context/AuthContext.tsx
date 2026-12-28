@@ -41,7 +41,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [activeOrgId, setActiveOrgId] = useState<string | null>(api.getOrgId());
   const [loading, setLoading] = useState<boolean>(true);
   const [theme, setTheme] = useState<'light' | 'dark'>(
-    () => (localStorage.getItem('hf_theme') as 'light' | 'dark') || 'dark'
+    () => (localStorage.getItem('hf_theme') as 'light' | 'dark') || 'light'
   );
 
   useEffect(() => {

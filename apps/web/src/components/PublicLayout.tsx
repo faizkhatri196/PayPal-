@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ShieldCheck, Menu, X, Sun, Moon } from 'lucide-react';
+import { Menu, X, Sun, Moon } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export function PublicLayout({ children }: { children: React.ReactNode }) {
@@ -9,7 +9,7 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
 
   const navLinks = [
-    { to: '/how-it-works', label: 'Architecture' },
+    { to: '/how-it-works', label: 'Payments' },
     { to: '/docs', label: 'Developers' },
     { to: '/security', label: 'Security' },
     { to: '/help', label: 'Help Center' },
@@ -17,24 +17,22 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
   ];
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg-obsidian)' }}>
-      <header style={{ background: 'var(--bg-graphite)', borderBottom: '1px solid var(--border-subtle)', position: 'sticky', top: 0, zIndex: 40 }}>
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg-page)' }}>
+      <header style={{ background: 'var(--bg-surface)', borderBottom: '1px solid var(--border-subtle)', position: 'sticky', top: 0, zIndex: 40 }}>
         <div className="hf-container" style={{ height: 64, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
-          <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '1.05rem', color: 'var(--text-ivory)', textDecoration: 'none' }}>
-            <ShieldCheck size={20} style={{ color: 'var(--signal-orange)' }} />
-            <span>HOLDFAST</span>
-            <span className="hf-badge hf-badge-accent" style={{ fontSize: '0.65rem' }}>2.0</span>
+          <Link to="/" style={{ display: 'flex', alignItems: 'center', fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1.25rem', color: 'var(--text-primary)', textDecoration: 'none', letterSpacing: '-0.03em' }}>
+            holdfast<span style={{ color: 'var(--accent)' }}>.</span>
           </Link>
 
-          <nav className="hf-desktop-only" style={{ alignItems: 'center', gap: '1.5rem' }}>
+          <nav className="hf-desktop-only" style={{ alignItems: 'center', gap: '1.75rem' }}>
             {navLinks.map((link) => (
               <Link
                 key={link.to}
                 to={link.to}
                 style={{
-                  fontSize: '0.85rem',
+                  fontSize: '0.875rem',
                   fontWeight: location.pathname === link.to ? 600 : 500,
-                  color: location.pathname === link.to ? 'var(--text-ivory)' : 'var(--text-muted)',
+                  color: location.pathname === link.to ? 'var(--text-primary)' : 'var(--text-secondary)',
                   textDecoration: 'none',
                 }}
               >
@@ -50,12 +48,12 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
             <div className="hf-desktop-only" style={{ gap: '0.5rem' }}>
               {user ? (
                 <Link to="/app/dashboard" className="hf-btn hf-btn-primary hf-btn-sm">
-                  Open Console
+                  Dashboard
                 </Link>
               ) : (
                 <>
-                  <Link to="/login" className="hf-btn hf-btn-sm">Sign In</Link>
-                  <Link to="/register" className="hf-btn hf-btn-primary hf-btn-sm">Explore Platform</Link>
+                  <Link to="/login" className="hf-btn hf-btn-sm">Sign in</Link>
+                  <Link to="/register" className="hf-btn hf-btn-primary hf-btn-sm">Get started →</Link>
                 </>
               )}
             </div>
@@ -70,22 +68,22 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
         </div>
 
         {menuOpen && (
-          <div style={{ padding: '1rem', borderTop: '1px solid var(--border-subtle)', background: 'var(--bg-graphite)' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+          <div style={{ padding: '1rem', borderTop: '1px solid var(--border-subtle)', background: 'var(--bg-surface)' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
               {navLinks.map((link) => (
-                <Link key={link.to} to={link.to} onClick={() => setMenuOpen(false)} className="hf-nav-item">
+                <Link key={link.to} to={link.to} onClick={() => setMenuOpen(false)} style={{ padding: '0.5rem', fontWeight: 500, color: 'var(--text-primary)' }}>
                   {link.label}
                 </Link>
               ))}
               <hr style={{ border: 'none', borderTop: '1px solid var(--border-subtle)', margin: '0.5rem 0' }} />
               {user ? (
                 <Link to="/app/dashboard" onClick={() => setMenuOpen(false)} className="hf-btn hf-btn-primary">
-                  Open Console
+                  Dashboard
                 </Link>
               ) : (
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
-                  <Link to="/login" onClick={() => setMenuOpen(false)} className="hf-btn" style={{ flex: 1 }}>Sign In</Link>
-                  <Link to="/register" onClick={() => setMenuOpen(false)} className="hf-btn hf-btn-primary" style={{ flex: 1 }}>Explore Platform</Link>
+                  <Link to="/login" onClick={() => setMenuOpen(false)} className="hf-btn" style={{ flex: 1 }}>Sign in</Link>
+                  <Link to="/register" onClick={() => setMenuOpen(false)} className="hf-btn hf-btn-primary" style={{ flex: 1 }}>Get started →</Link>
                 </div>
               )}
             </div>
@@ -95,21 +93,20 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
 
       <main style={{ flex: 1 }}>{children}</main>
 
-      <footer style={{ background: 'var(--bg-graphite)', borderTop: '1px solid var(--border-subtle)', padding: '2.5rem 0', marginTop: '4rem' }}>
+      <footer style={{ background: 'var(--bg-surface)', borderTop: '1px solid var(--border-subtle)', padding: '2.5rem 0', marginTop: '4rem' }}>
         <div className="hf-container" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '2rem', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
           <div style={{ maxWidth: 460 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-ivory)', fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '0.5rem' }}>
-              <ShieldCheck size={18} style={{ color: 'var(--signal-orange)' }} />
-              HOLDFAST PROTOCOL
+            <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1.1rem', color: 'var(--text-primary)', marginBottom: '0.4rem' }}>
+              holdfast<span style={{ color: 'var(--accent)' }}>.</span>
             </div>
             <p style={{ margin: 0 }}>
-              Payment authorization, evidence verification, and milestone-based release infrastructure for AI-powered commerce on PayPal.
-              Authorization holds reserve buyer funds up to 29 days and do not constitute regulated custodial escrow.
+              Payment infrastructure built for confident commerce. Authorization holds, transaction control, and milestone-based settlement on PayPal.
+              Authorization holds reserve funds up to 29 days and do not constitute regulated custodial escrow.
             </p>
           </div>
           <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap', alignItems: 'flex-start' }}>
-            <Link to="/how-it-works" style={{ color: 'var(--text-secondary)' }}>Architecture</Link>
-            <Link to="/docs" style={{ color: 'var(--text-secondary)' }}>API & MCP Docs</Link>
+            <Link to="/how-it-works" style={{ color: 'var(--text-secondary)' }}>Payments</Link>
+            <Link to="/docs" style={{ color: 'var(--text-secondary)' }}>Documentation</Link>
             <Link to="/security" style={{ color: 'var(--text-secondary)' }}>Security</Link>
             <Link to="/help" style={{ color: 'var(--text-secondary)' }}>Help Center</Link>
             <Link to="/faq" style={{ color: 'var(--text-secondary)' }}>FAQ</Link>
