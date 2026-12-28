@@ -241,6 +241,30 @@ class ApiClient {
   testPayPalConnection() {
     return this.request('/api/paypal/test-connection', { method: 'POST' });
   }
+
+  // Multi-Provider Orchestration & Webhooks
+  listProviders() {
+    return this.request('/api/v1/providers');
+  }
+
+  getProvidersHealth(orgId: string) {
+    return this.request(`/api/v1/orgs/${orgId}/providers/health`);
+  }
+
+  listWebhooks(orgId: string) {
+    return this.request(`/api/v1/orgs/${orgId}/webhooks`);
+  }
+
+  createWebhook(orgId: string, url: string, events: string[]) {
+    return this.request(`/api/v1/orgs/${orgId}/webhooks`, {
+      method: 'POST',
+      body: JSON.stringify({ url, events }),
+    });
+  }
+
+  deleteWebhook(orgId: string, webhookId: string) {
+    return this.request(`/api/v1/orgs/${orgId}/webhooks/${webhookId}`, { method: 'DELETE' });
+  }
 }
 
 export const api = new ApiClient();

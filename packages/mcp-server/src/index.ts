@@ -134,6 +134,62 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
           required: ['receipt_id'],
         },
       },
+      {
+        name: 'holdfast_create_payment',
+        description: 'Creates a unified multi-provider payment using minor units (e.g. cents/paise) with automatic or explicit provider routing.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            amount: { type: 'number', description: 'Integer minor units (e.g. 4999 for $49.99 or ₹49.99)' },
+            currency: { type: 'string', description: '3-letter ISO currency code (USD, INR, EUR, etc.)' },
+            payment_method: { type: 'string', enum: ['card', 'upi', 'netbanking', 'wallet', 'bank_transfer', 'paypal', 'bnpl'] },
+            provider: { type: 'string', description: 'auto or explicit provider id (paypal, stripe, razorpay)' },
+            capture_method: { type: 'string', enum: ['automatic', 'manual'] },
+            reference: { type: 'string', description: 'Merchant order/reference ID' },
+          },
+          required: ['amount', 'currency', 'reference'],
+        },
+      },
+      {
+        name: 'holdfast_get_payment',
+        description: 'Retrieves normalized status and provider details for a unified payment.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            payment_id: { type: 'string' },
+          },
+          required: ['payment_id'],
+        },
+      },
+      {
+        name: 'holdfast_list_payments',
+        description: 'Lists tenant-scoped unified payments with optional status or provider filters.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            provider: { type: 'string' },
+            status: { type: 'string' },
+          },
+        },
+      },
+      {
+        name: 'holdfast_refund_payment',
+        description: 'Requests a full or partial refund for a captured unified payment (requires ADMIN/OWNER role).',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            payment_id: { type: 'string' },
+            amount: { type: 'number', description: 'Optional integer minor units for partial refund' },
+            confirm: { type: 'boolean', description: 'Explicit confirmation required for refund execution' },
+          },
+          required: ['payment_id', 'confirm'],
+        },
+      },
+      {
+        name: 'holdfast_provider_health',
+        description: 'Checks live configuration and connectivity health for implemented payment providers.',
+        inputSchema: { type: 'object', properties: {} },
+      },
     ],
   };
 });
@@ -193,6 +249,56 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     if (name === 'holdfast_get_dispute_evidence') {
       const { receipt_id } = z.object({ receipt_id: z.string().min(2) }).parse(args);
       const data = await callHoldfastApi(`/receipts/${receipt_id}`);
+      return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
+    }
+
+    if (name === 'holdfast_create_payment') {
+      const parsed = z.object({
+        amount: z.number().int().positive(),
+        currency: z.string().length(3),
+        payment_method: z.string().optional().default('card'),
+        provider: z.string().optional().default('auto'),
+        capture_method: z.enum(['automatic', 'manual']).optional().default('manual'),
+        reference: z.string().min(2),
+      }).parse(args);
+      const data = await callHoldfastApi('/payments', {
+        method: 'POST',
+        body: JSON.stringify(parsed),
+      });
+      return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
+    }
+
+    if (name === 'holdfast_get_payment') {
+      const { payment_id } = z.object({ payment_id: z.string().min(2) }).parse(args);
+      const data = await callHoldfastApi(`/payments/${payment_id}`);
+      return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
+    }
+
+    if (name === 'holdfast_list_payments') {
+      const parsed = z.object({ provider: z.string().optional(), status: z.string().optional() }).parse(args || {});
+      const q = new URLSearchParams();
+      if (parsed.provider) q.set('provider', parsed.provider);
+      if (parsed.status) q.set('status', parsed.status);
+      const qs = q.toString() ? `?${q.toString()}` : '';
+      const data = await callHoldfastApi(`/payments${qs}`);
+      return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
+    }
+
+    if (name === 'holdfast_refund_payment') {
+      const parsed = z.object({
+        payment_id: z.string().min(2),
+        amount: z.number().int().positive().optional(),
+        confirm: z.literal(true),
+      }).parse(args);
+      const data = await callHoldfastApi(`/payments/${parsed.payment_id}/refund`, {
+        method: 'POST',
+        body: JSON.stringify(parsed.amount ? { amount: parsed.amount } : {}),
+      });
+      return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
+    }
+
+    if (name === 'holdfast_provider_health') {
+      const data = await callHoldfastApi('/providers/health');
       return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
     }
 

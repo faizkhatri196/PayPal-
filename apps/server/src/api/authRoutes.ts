@@ -7,6 +7,8 @@ import { authenticate, requireOrgPermission } from '../auth/middleware.js';
 import { canAssignRole, OrgRole } from '../auth/rbac.js';
 import { hashPassword, verifyPassword } from '../auth/password.js';
 import { sendOtpEmail } from '../utils/mailer.js';
+import { cache } from '../utils/redis.js';
+import { db } from '../db/store.js';
 
 export const authRouter = Router();
 
@@ -111,11 +113,26 @@ authRouter.post('/auth/login', async (req: Request, res: Response) => {
 
     const user = await authStore.verifyUserCredentials(parsed.data.email, parsed.data.password);
     if (!user) {
+      db.addAuditLog({
+        id: `audit_auth_${Date.now()}`,
+        event: 'AUTH_LOGIN_FAILED',
+        actor: parsed.data.email,
+        details: { ip: req.ip },
+        timestamp: new Date().toISOString(),
+      });
       return res.status(401).json({ error: { code: 'INVALID_CREDENTIALS', message: 'Invalid email or password' } });
     }
 
     const organizations = await authStore.getUserOrganizations(user.id);
     const activeOrgId = organizations[0]?.id;
+    db.addAuditLog({
+      id: `audit_auth_${Date.now()}`,
+      organization_id: activeOrgId,
+      event: 'AUTH_LOGIN_SUCCESS',
+      actor: user.email,
+      details: { ip: req.ip },
+      timestamp: new Date().toISOString(),
+    });
 
     const accessToken = signAccessToken({ sub: user.id, email: user.email, orgId: activeOrgId });
     const refreshToken = await authStore.createRefreshToken(user.id, CONFIG.SECURITY.REFRESH_TOKEN_TTL_DAYS, {
@@ -196,19 +213,35 @@ authRouter.post('/auth/send-otp', async (req: Request, res: Response) => {
   if (!parsed.success) {
     return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Valid email is required' } });
   }
-  const issued = await authStore.issueEmailOtp(parsed.data.email);
+  const normalizedEmail = parsed.data.email.trim().toLowerCase();
+  const cooldownKey = `otp_cooldown:${normalizedEmail}`;
+  if (CONFIG.NODE_ENV !== 'test' && !process.env.VITEST && (await cache.get(cooldownKey))) {
+    return res.status(429).json({
+      error: { code: 'OTP_COOLDOWN', message: 'Please wait 60 seconds before requesting another verification code.' },
+    });
+  }
+  const issued = await authStore.issueEmailOtp(normalizedEmail);
   if (!issued) {
     return res.status(404).json({
       error: { code: 'EMAIL_NOT_FOUND', message: 'No registered account found for this email address.' },
     });
   }
+  await cache.set(cooldownKey, '1', 60);
   const emailResult = await sendOtpEmail(issued.user.email, issued.user.fullName, issued.otp);
+  db.addAuditLog({
+    id: `audit_otp_${Date.now()}`,
+    event: 'AUTH_OTP_SENT',
+    actor: issued.user.email,
+    details: { sent: emailResult.sent, provider: emailResult.provider },
+    timestamp: new Date().toISOString(),
+  });
   return res.json({
     ok: true,
     sent: emailResult.sent,
     provider: emailResult.provider,
+    expiresInSeconds: 300,
     message: emailResult.sent
-      ? `A 6-digit verification OTP has been sent to ${issued.user.email}.`
+      ? `A 6-digit verification OTP has been sent to ${issued.user.email} (valid for 5 minutes).`
       : `Email provider is not configured on the server (${emailResult.error || 'configure RESEND_API_KEY or SMTP_*'}).`,
     ...(CONFIG.IS_PRODUCTION ? {} : { devOtp: issued.otp }),
   });
@@ -222,11 +255,38 @@ authRouter.post('/auth/verify-otp', async (req: Request, res: Response) => {
   if (!parsed.success) {
     return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: parsed.error.issues[0]?.message || 'Valid email and 6-digit OTP required' } });
   }
-  const user = await authStore.verifyEmailOtp(parsed.data.email, parsed.data.otp);
-  if (!user) {
-    return res.status(400).json({ error: { code: 'INVALID_OTP', message: 'Invalid or expired 6-digit verification code' } });
+  const result = await authStore.verifyEmailOtp(parsed.data.email, parsed.data.otp);
+  if (!result.user) {
+    db.addAuditLog({
+      id: `audit_otp_${Date.now()}`,
+      event: 'AUTH_OTP_FAILED',
+      actor: parsed.data.email,
+      details: { reason: result.reason },
+      timestamp: new Date().toISOString(),
+    });
+    return res.status(400).json({ error: { code: 'INVALID_OTP', message: result.reason || 'Invalid or expired 6-digit verification code' } });
   }
-  return res.json({ ok: true, user: sanitizeUser(user) });
+  db.addAuditLog({
+    id: `audit_otp_${Date.now()}`,
+    event: 'AUTH_OTP_VERIFIED',
+    actor: result.user.email,
+    details: {},
+    timestamp: new Date().toISOString(),
+  });
+  return res.json({ ok: true, user: sanitizeUser(result.user) });
+});
+
+authRouter.post('/auth/sessions/revoke-all', authenticate, async (req: Request, res: Response) => {
+  await authStore.revokeAllUserRefreshTokens(req.auth!.userId);
+  res.clearCookie('hf_refresh_token', { path: '/api' });
+  db.addAuditLog({
+    id: `audit_rev_${Date.now()}`,
+    event: 'AUTH_SESSIONS_REVOKED',
+    actor: req.auth!.email,
+    details: { userId: req.auth!.userId },
+    timestamp: new Date().toISOString(),
+  });
+  return res.json({ ok: true, message: 'All active sessions revoked.' });
 });
 
 authRouter.post('/auth/forgot-password', async (req: Request, res: Response) => {
