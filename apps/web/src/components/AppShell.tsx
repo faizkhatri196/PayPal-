@@ -179,6 +179,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button onClick={toggleTheme} className="hf-btn hf-btn-sm" aria-label="Toggle theme">
               {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
             </button>
+            <button onClick={handleLogout} className="hf-btn hf-btn-sm" aria-label="Sign out">
+              <LogOut size={15} /> <span className="hf-desktop-only">Sign out</span>
+            </button>
           </div>
         </header>
 

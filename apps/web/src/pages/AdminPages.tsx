@@ -251,7 +251,7 @@ export function OrganizationSettingsPage() {
 }
 
 export function UserProfilePage() {
-  const { user, refreshSession } = useAuth();
+  const { user, refreshSession, logout } = useAuth();
   const [fullName, setFullName] = useState(user?.fullName || '');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -304,6 +304,15 @@ export function UserProfilePage() {
           </div>
           <button type="submit" className="hf-btn hf-btn-primary">Update Profile</button>
         </form>
+      </div>
+      <div className="hf-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+        <div>
+          <div style={{ fontWeight: 600 }}>Session</div>
+          <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>Sign out of your Holdfast account on this device.</div>
+        </div>
+        <button type="button" onClick={() => logout()} className="hf-btn hf-btn-danger">
+          Sign out
+        </button>
       </div>
     </div>
   );
