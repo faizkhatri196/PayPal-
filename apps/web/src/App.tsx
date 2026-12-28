@@ -14,6 +14,7 @@ import {
 import {
   LoginPage,
   RegisterPage,
+  VerifyEmailOtpPage,
   ForgotPasswordPage,
   ResetPasswordPage,
 } from './pages/AuthPages';
@@ -91,6 +92,7 @@ export function App() {
             <Route path="/security" element={<SecurityPrivacyPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            <Route path="/verify-email" element={<VerifyEmailOtpPage />} />
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
 
