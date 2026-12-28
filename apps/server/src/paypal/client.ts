@@ -22,21 +22,40 @@ export interface PayPalCaptureResult {
   create_time: string;
 }
 
+export interface PayPalRefundResult {
+  id: string;
+  status: 'COMPLETED' | 'PENDING' | 'CANCELLED' | 'FAILED';
+  amount?: {
+    currency_code: string;
+    value: string;
+  };
+}
+
 class PayPalClient {
   private cachedToken: string | null = null;
   private tokenExpiresAt = 0;
 
-  private async fetchAPI(endpoint: string, options: RequestInit = {}, useToken = true) {
-    const url = `${CONFIG.PAYPAL.BASE_URL}${endpoint}`;
+  private getBaseUrl(mode: 'SANDBOX' | 'LIVE' = 'SANDBOX'): string {
+    if (mode === 'LIVE') {
+      if (!CONFIG.PAYPAL.LIVE_ENABLED) {
+        throw new Error('PayPal Live mode is disabled on this server (set PAYPAL_LIVE_ENABLED=true to enable).');
+      }
+      return 'https://api-m.paypal.com';
+    }
+    return CONFIG.PAYPAL.BASE_URL || 'https://api-m.sandbox.paypal.com';
+  }
+
+  private async fetchAPI(endpoint: string, options: RequestInit = {}, useToken = true, mode: 'SANDBOX' | 'LIVE' = 'SANDBOX') {
+    const url = `${this.getBaseUrl(mode)}${endpoint}`;
     const headers = new Headers(options.headers || {});
 
     if (useToken) {
-      const token = await this.getAccessToken();
+      const token = await this.getAccessToken(mode);
       headers.set('Authorization', `Bearer ${token}`);
     }
 
     const start = Date.now();
-    const signal = options.signal || AbortSignal.timeout(4000);
+    const signal = options.signal || AbortSignal.timeout(8000);
     const res = await fetch(url, { ...options, headers, signal });
     const latencyMs = Date.now() - start;
 
@@ -68,6 +87,7 @@ class PayPalClient {
     environment: 'PayPal Sandbox' | 'PayPal Live' | 'Unconfigured';
     clientIdConfigured: boolean;
     clientSecretConfigured: boolean;
+    liveEnabled: boolean;
     latencyMs?: number;
     error?: string;
     checkedAt: string;
@@ -84,6 +104,7 @@ class PayPalClient {
         environment: 'Unconfigured',
         clientIdConfigured: Boolean(clientId),
         clientSecretConfigured: Boolean(clientSecret),
+        liveEnabled: CONFIG.PAYPAL.LIVE_ENABLED,
         error: 'PayPal credentials not set. Set PAYPAL_CLIENT_ID and PAYPAL_CLIENT_SECRET in server environment.',
         checkedAt: new Date().toISOString(),
       };
@@ -97,7 +118,7 @@ class PayPalClient {
         {
           method: 'POST',
           headers: {
-            'Authorization': `Basic ${authHeader}`,
+            Authorization: `Basic ${authHeader}`,
             'Content-Type': 'application/x-www-form-urlencoded',
           },
           body: 'grant_type=client_credentials',
@@ -107,7 +128,7 @@ class PayPalClient {
 
       const latencyMs = Date.now() - start;
 
-      if (!res.ok) {
+      if (!res.ok || !res.body?.access_token) {
         const errorDesc = res.body?.error_description || res.body?.message || `HTTP ${res.status}`;
         return {
           status: 'CONNECTION_FAILED',
@@ -115,21 +136,9 @@ class PayPalClient {
           environment,
           clientIdConfigured: true,
           clientSecretConfigured: true,
+          liveEnabled: CONFIG.PAYPAL.LIVE_ENABLED,
           latencyMs,
-          error: `PayPal Sandbox Authentication Failed: ${errorDesc}`,
-          checkedAt: new Date().toISOString(),
-        };
-      }
-
-      if (!res.body?.access_token) {
-        return {
-          status: 'CONNECTION_FAILED',
-          connected: false,
-          environment,
-          clientIdConfigured: true,
-          clientSecretConfigured: true,
-          latencyMs,
-          error: 'No access token in response from PayPal OAuth service',
+          error: `PayPal Authentication Failed: ${errorDesc}`,
           checkedAt: new Date().toISOString(),
         };
       }
@@ -143,6 +152,7 @@ class PayPalClient {
         environment,
         clientIdConfigured: true,
         clientSecretConfigured: true,
+        liveEnabled: CONFIG.PAYPAL.LIVE_ENABLED,
         latencyMs,
         checkedAt: new Date().toISOString(),
       };
@@ -153,13 +163,14 @@ class PayPalClient {
         environment,
         clientIdConfigured: true,
         clientSecretConfigured: true,
-        error: err.message || 'Network error reaching PayPal Sandbox endpoint',
+        liveEnabled: CONFIG.PAYPAL.LIVE_ENABLED,
+        error: err.message || 'Network error reaching PayPal endpoint',
         checkedAt: new Date().toISOString(),
       };
     }
   }
 
-  async getAccessToken(): Promise<string> {
+  async getAccessToken(mode: 'SANDBOX' | 'LIVE' = 'SANDBOX'): Promise<string> {
     if (!CONFIG.PAYPAL.CLIENT_ID || !CONFIG.PAYPAL.CLIENT_SECRET) {
       throw new Error('[PayPal Client Error] PayPal Client ID or Secret is not configured in environment.');
     }
@@ -169,29 +180,23 @@ class PayPalClient {
       return this.cachedToken;
     }
 
-    const authHeader = Buffer.from(
-      `${CONFIG.PAYPAL.CLIENT_ID}:${CONFIG.PAYPAL.CLIENT_SECRET}`
-    ).toString('base64');
-
+    const authHeader = Buffer.from(`${CONFIG.PAYPAL.CLIENT_ID}:${CONFIG.PAYPAL.CLIENT_SECRET}`).toString('base64');
     const res = await this.fetchAPI(
       '/v1/oauth2/token',
       {
         method: 'POST',
         headers: {
-          'Authorization': `Basic ${authHeader}`,
+          Authorization: `Basic ${authHeader}`,
           'Content-Type': 'application/x-www-form-urlencoded',
         },
         body: 'grant_type=client_credentials',
       },
-      false
+      false,
+      mode
     );
 
-    if (!res.ok) {
+    if (!res.ok || !res.body?.access_token) {
       throw new Error(`[PayPal OAuth Failed] HTTP ${res.status}: ${JSON.stringify(res.body)}`);
-    }
-
-    if (!res.body?.access_token) {
-      throw new Error(`[PayPal OAuth Failed] No access_token in response: ${JSON.stringify(res.body)}`);
     }
 
     this.cachedToken = res.body.access_token as string;
@@ -203,11 +208,14 @@ class PayPalClient {
     contractId: string,
     contractHash: string,
     totalAmount: string,
-    milestones: Array<{ title: string; amount: string }>
+    milestones: Array<{ title: string; amount: string }>,
+    currency = 'USD',
+    requestId?: string,
+    mode: 'SANDBOX' | 'LIVE' = 'SANDBOX'
   ) {
     const items = milestones.map((m, idx) => ({
-      name: `Milestone ${idx + 1}: ${m.title}`,
-      unit_amount: { currency_code: 'USD', value: m.amount },
+      name: `Milestone ${idx + 1}: ${m.title}`.slice(0, 127),
+      unit_amount: { currency_code: currency, value: m.amount },
       quantity: '1',
       category: 'DIGITAL_GOODS',
     }));
@@ -220,10 +228,10 @@ class PayPalClient {
           custom_id: contractHash,
           description: `Holdfast Authorization Hold for Contract ${contractId}`,
           amount: {
-            currency_code: 'USD',
+            currency_code: currency,
             value: totalAmount,
             breakdown: {
-              item_total: { currency_code: 'USD', value: totalAmount },
+              item_total: { currency_code: currency, value: totalAmount },
             },
           },
           items,
@@ -238,49 +246,55 @@ class PayPalClient {
       },
     };
 
-    const reqId = crypto.randomUUID();
-    const res = await this.fetchAPI('/v2/checkout/orders', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'PayPal-Request-Id': reqId,
+    const reqId = requestId || crypto.randomUUID();
+    const res = await this.fetchAPI(
+      '/v2/checkout/orders',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'PayPal-Request-Id': reqId,
+        },
+        body: JSON.stringify(payload),
       },
-      body: JSON.stringify(payload),
-    });
+      true,
+      mode
+    );
 
     if (!res.ok) {
       throw new Error(`[PayPal Create Order Failed] HTTP ${res.status}: ${JSON.stringify(res.body)}`);
     }
 
-    const orderId = res.body.id;
-    const approveUrl = res.body.links?.find((l: any) => l.rel === 'approve')?.href;
-
     return {
-      orderId,
-      status: res.body.status,
-      approveUrl,
+      orderId: res.body.id as string,
+      status: res.body.status as string,
+      approveUrl: res.body.links?.find((l: any) => l.rel === 'approve')?.href as string | undefined,
+      requestId: reqId,
     };
   }
 
-  async getOrder(orderId: string): Promise<any> {
-    const res = await this.fetchAPI(`/v2/checkout/orders/${orderId}`, {
-      method: 'GET',
-    });
+  async getOrder(orderId: string, mode: 'SANDBOX' | 'LIVE' = 'SANDBOX'): Promise<any> {
+    const res = await this.fetchAPI(`/v2/checkout/orders/${orderId}`, { method: 'GET' }, true, mode);
     if (!res.ok) {
       throw new Error(`[PayPal Get Order Failed] HTTP ${res.status}: ${JSON.stringify(res.body)}`);
     }
     return res.body;
   }
 
-  async authorizeOrder(orderId: string): Promise<PayPalAuthResult> {
-    const reqId = crypto.randomUUID();
-    const res = await this.fetchAPI(`/v2/checkout/orders/${orderId}/authorize`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'PayPal-Request-Id': reqId,
+  async authorizeOrder(orderId: string, requestId?: string, mode: 'SANDBOX' | 'LIVE' = 'SANDBOX'): Promise<PayPalAuthResult> {
+    const reqId = requestId || crypto.randomUUID();
+    const res = await this.fetchAPI(
+      `/v2/checkout/orders/${orderId}/authorize`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'PayPal-Request-Id': reqId,
+        },
       },
-    });
+      true,
+      mode
+    );
 
     if (!res.ok) {
       const errDetail = res.body?.details?.[0]?.issue || res.body?.message || 'AUTHORIZE_FAILED';
@@ -304,26 +318,30 @@ class PayPalClient {
     authId: string,
     amount: string,
     isFinal: boolean,
-    requestId?: string
+    requestId?: string,
+    currency = 'USD',
+    mode: 'SANDBOX' | 'LIVE' = 'SANDBOX'
   ): Promise<PayPalCaptureResult> {
     const reqId = requestId || crypto.randomUUID();
     const payload = {
-      amount: {
-        currency_code: 'USD',
-        value: amount,
-      },
+      amount: { currency_code: currency, value: amount },
       final_capture: isFinal,
       note_to_payer: 'Holdfast Milestone Verified: Acceptance Receipt Issued',
     };
 
-    const res = await this.fetchAPI(`/v2/payments/authorizations/${authId}/capture`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'PayPal-Request-Id': reqId,
+    const res = await this.fetchAPI(
+      `/v2/payments/authorizations/${authId}/capture`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'PayPal-Request-Id': reqId,
+        },
+        body: JSON.stringify(payload),
       },
-      body: JSON.stringify(payload),
-    });
+      true,
+      mode
+    );
 
     if (!res.ok) {
       const errName = res.body?.name || 'CAPTURE_FAILED';
@@ -340,15 +358,20 @@ class PayPalClient {
     };
   }
 
-  async voidAuthorization(authId: string, requestId?: string): Promise<{ success: boolean; status: number }> {
+  async voidAuthorization(authId: string, requestId?: string, mode: 'SANDBOX' | 'LIVE' = 'SANDBOX'): Promise<{ success: boolean; status: number }> {
     const reqId = requestId || crypto.randomUUID();
-    const res = await this.fetchAPI(`/v2/payments/authorizations/${authId}/void`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'PayPal-Request-Id': reqId,
+    const res = await this.fetchAPI(
+      `/v2/payments/authorizations/${authId}/void`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'PayPal-Request-Id': reqId,
+        },
       },
-    });
+      true,
+      mode
+    );
 
     if (res.status === 204 || res.status === 200 || res.ok) {
       return { success: true, status: res.status };
@@ -357,17 +380,45 @@ class PayPalClient {
     throw new Error(`[PayPal Void Failed] HTTP ${res.status}: ${JSON.stringify(res.body)}`);
   }
 
-  // Reconciliation: Crucial for Lost-Response Recovery!
-  // If a client or network times out, this call inspects the exact live authorization state.
-  async reconcileAuthorization(authId: string) {
-    const res = await this.fetchAPI(`/v2/payments/authorizations/${authId}`, {
-      method: 'GET',
-    });
+  async refundCapture(
+    captureId: string,
+    amount?: string,
+    currency = 'USD',
+    requestId?: string,
+    mode: 'SANDBOX' | 'LIVE' = 'SANDBOX'
+  ): Promise<PayPalRefundResult> {
+    const reqId = requestId || crypto.randomUUID();
+    const payload = amount ? { amount: { value: amount, currency_code: currency } } : {};
+    const res = await this.fetchAPI(
+      `/v2/payments/captures/${captureId}/refund`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'PayPal-Request-Id': reqId,
+        },
+        body: JSON.stringify(payload),
+      },
+      true,
+      mode
+    );
 
+    if (!res.ok) {
+      throw new Error(`[PayPal Refund Failed] HTTP ${res.status}: ${JSON.stringify(res.body)}`);
+    }
+
+    return {
+      id: res.body.id,
+      status: res.body.status,
+      amount: res.body.amount,
+    };
+  }
+
+  async reconcileAuthorization(authId: string, mode: 'SANDBOX' | 'LIVE' = 'SANDBOX') {
+    const res = await this.fetchAPI(`/v2/payments/authorizations/${authId}`, { method: 'GET' }, true, mode);
     if (!res.ok) {
       throw new Error(`[PayPal Reconcile Failed] HTTP ${res.status}: ${JSON.stringify(res.body)}`);
     }
-
     return {
       id: res.body.id,
       status: res.body.status,
@@ -375,6 +426,60 @@ class PayPalClient {
       expiration_time: res.body.expiration_time,
       custom_id: res.body.custom_id,
       links: res.body.links,
+    };
+  }
+
+  async verifyWebhookSignature(
+    headers: Record<string, string | string[] | undefined>,
+    webhookEvent: any,
+    mode: 'SANDBOX' | 'LIVE' = 'SANDBOX'
+  ): Promise<{ verified: boolean; reason?: string }> {
+    const webhookId = CONFIG.PAYPAL.WEBHOOK_ID?.trim();
+    if (!webhookId) {
+      return { verified: false, reason: 'PAYPAL_WEBHOOK_ID is not configured' };
+    }
+
+    const getHeader = (name: string) => {
+      const val = headers[name.toLowerCase()] || headers[name];
+      return Array.isArray(val) ? val[0] : val;
+    };
+
+    const transmissionId = getHeader('paypal-transmission-id');
+    const transmissionTime = getHeader('paypal-transmission-time');
+    const certUrl = getHeader('paypal-cert-url');
+    const authAlgo = getHeader('paypal-auth-algo');
+    const transmissionSig = getHeader('paypal-transmission-sig');
+
+    if (!transmissionId || !transmissionTime || !certUrl || !authAlgo || !transmissionSig) {
+      return { verified: false, reason: 'Missing required PayPal webhook signature headers' };
+    }
+
+    const res = await this.fetchAPI(
+      '/v1/notifications/verify-webhook-signature',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          auth_algo: authAlgo,
+          cert_url: certUrl,
+          transmission_id: transmissionId,
+          transmission_sig: transmissionSig,
+          transmission_time: transmissionTime,
+          webhook_id: webhookId,
+          webhook_event: webhookEvent,
+        }),
+      },
+      true,
+      mode
+    );
+
+    if (!res.ok) {
+      return { verified: false, reason: `PayPal verify API error HTTP ${res.status}` };
+    }
+
+    return {
+      verified: res.body?.verification_status === 'SUCCESS',
+      reason: res.body?.verification_status !== 'SUCCESS' ? `Status: ${res.body?.verification_status}` : undefined,
     };
   }
 }

@@ -408,8 +408,8 @@ apiRouter.post('/scenarios/run', async (req, res) => {
       contract: db.getContract(validContract.id),
       captured: true,
       captureDispatched: true,
-      captureId: submitResult.capture?.id,
-      receiptId: submitResult.receipt?.receipt_id,
+      captureId: (submitResult as any).capture?.id,
+      receiptId: (submitResult as any).receipt?.receipt_id,
       message: 'Both Gate 1 and Gate 2 passed. Capture executed successfully on PayPal and HMAC receipt minted.',
     });
   } catch (err: any) {
