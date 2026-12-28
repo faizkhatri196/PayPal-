@@ -2,6 +2,21 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
+export type PaymentOperationState =
+  | 'PENDING'
+  | 'PROCESSING'
+  | 'AUTHORIZED'
+  | 'VERIFICATION_PENDING'
+  | 'APPROVED'
+  | 'CAPTURE_PENDING'
+  | 'CAPTURED'
+  | 'REJECTED'
+  | 'VOID_PENDING'
+  | 'VOIDED'
+  | 'FAILED'
+  | 'RECONCILIATION_REQUIRED'
+  | 'EXPIRED';
+
 export type ContractStatus = 
   | 'DRAFT'
   | 'AWAITING_APPROVAL'
@@ -47,6 +62,7 @@ export interface Milestone {
 
 export interface Contract {
   id: string;
+  organization_id?: string;
   title: string;
   description: string;
   buyer_agent_id: string;
@@ -54,9 +70,11 @@ export interface Contract {
   total_amount: string;
   currency: string;
   status: ContractStatus;
+  operation_state?: PaymentOperationState;
   paypal_order_id?: string;
   paypal_auth_id?: string;
   paypal_approve_url?: string;
+  auth_expires_at?: string;
   custom_contract_hash: string;
   milestones: Milestone[];
   created_at: string;
@@ -65,6 +83,7 @@ export interface Contract {
 
 export interface AcceptanceReceipt {
   receipt_id: string;
+  organization_id?: string;
   contract_id: string;
   milestone_id: string;
   milestone_title: string;
@@ -80,11 +99,14 @@ export interface AcceptanceReceipt {
     checks: string[];
   };
   issued_at: string;
+  receipt_version?: number;
+  key_id?: string;
   digital_signature: string; // HMAC-SHA256
 }
 
 export interface AuditLog {
   id: string;
+  organization_id?: string;
   contract_id?: string;
   event: string;
   actor?: string;
@@ -94,6 +116,7 @@ export interface AuditLog {
 
 export interface ApprovalRequest {
   id: string;
+  organization_id?: string;
   operation: 'TRANCHE_CAPTURE' | 'VOID_REMAINDER' | 'POLICY_OVERRIDE_REVIEW' | 'CONTRACT_DISBURSEMENT';
   contract_id: string;
   milestone_id?: string;
@@ -142,11 +165,40 @@ export interface TransactionRecord {
   };
 }
 
+export interface PaymentOperationRecord {
+  id: string;
+  organization_id?: string;
+  contract_id: string;
+  milestone_id?: string;
+  type: 'ORDER_CREATE' | 'AUTHORIZE' | 'CAPTURE' | 'PARTIAL_CAPTURE' | 'VOID' | 'REFUND' | 'RECONCILE';
+  state: PaymentOperationState;
+  amount: string;
+  currency: string;
+  paypal_request_id: string;
+  paypal_resource_id?: string;
+  error_message?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WebhookEventRecord {
+  id: string;
+  paypal_event_id: string;
+  event_type: string;
+  resource_id?: string;
+  verified: boolean;
+  status: 'PROCESSED' | 'DUPLICATE_IGNORED' | 'FAILED';
+  payload: any;
+  received_at: string;
+}
+
 interface DBState {
   contracts: Record<string, Contract>;
   receipts: Record<string, AcceptanceReceipt>;
   approvals: Record<string, ApprovalRequest>;
   audit_logs: AuditLog[];
+  payment_operations?: PaymentOperationRecord[];
+  webhook_events?: Record<string, WebhookEventRecord>;
 }
 
 export class DataStore {
@@ -761,8 +813,53 @@ export class DataStore {
     return records.sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime());
   }
 
+  getContractsByOrg(orgId: string): Contract[] {
+    return Object.values(this.state.contracts)
+      .filter((c) => c.organization_id === orgId)
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  }
+
+  getReceiptsByOrg(orgId: string): AcceptanceReceipt[] {
+    return Object.values(this.state.receipts)
+      .filter((r) => r.organization_id === orgId)
+      .sort((a, b) => new Date(b.issued_at).getTime() - new Date(a.issued_at).getTime());
+  }
+
+  getApprovalsByOrg(orgId: string): ApprovalRequest[] {
+    return Object.values(this.state.approvals || {})
+      .filter((a) => a.organization_id === orgId)
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  }
+
+  getAuditLogsByOrg(orgId: string): AuditLog[] {
+    return (this.state.audit_logs || []).filter((l) => l.organization_id === orgId);
+  }
+
+  recordPaymentOperation(op: PaymentOperationRecord) {
+    if (!this.state.payment_operations) this.state.payment_operations = [];
+    this.state.payment_operations.unshift(op);
+    this.persist();
+    return op;
+  }
+
+  getPaymentOperations(contractId?: string): PaymentOperationRecord[] {
+    const ops = this.state.payment_operations || [];
+    return contractId ? ops.filter((o) => o.contract_id === contractId) : ops;
+  }
+
+  hasWebhookEvent(paypalEventId: string): boolean {
+    return Boolean(this.state.webhook_events?.[paypalEventId]);
+  }
+
+  recordWebhookEvent(ev: WebhookEventRecord) {
+    if (!this.state.webhook_events) this.state.webhook_events = {};
+    this.state.webhook_events[ev.paypal_event_id] = ev;
+    this.persist();
+    return ev;
+  }
+
   clear() {
-    this.state = { contracts: {}, receipts: {}, approvals: {}, audit_logs: [] };
+    this.state = { contracts: {}, receipts: {}, approvals: {}, audit_logs: [], payment_operations: [], webhook_events: {} };
     this.persist();
   }
 }
